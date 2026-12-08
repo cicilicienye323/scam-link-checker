@@ -73,7 +73,8 @@ export default function App() {
               </button>
             </form>
             <p className="mt-3.5 text-[13px] leading-relaxed text-muted-foreground">
-              Kami tidak membuka link Anda. Kami hanya membaca alamatnya.
+              Kami tidak membuka halaman tujuan link Anda. Untuk link pendek seperti bit.ly, kami hanya bertanya ke
+              layanan pemendek link ke mana link itu mengarah.
             </p>
           </>
         )}
