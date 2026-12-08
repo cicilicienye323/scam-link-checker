@@ -1,7 +1,41 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
+
+// Mirrors internal/checker.Result. The server sends codes; the plain-language text lives here.
+type CheckResult = {
+  verdict: "official" | "danger" | "unknown"
+  reason: "official_domain" | "official_prefix" | "brand_in_host" | "lookalike" | "no_match"
+  link: string
+  host: string
+  owner: string
+  brand: { name: string; officialDomains: string[] } | null
+  keyword?: string
+}
 
 export default function App() {
   const [link, setLink] = useState("")
+  const [result, setResult] = useState<CheckResult | null>(null)
+  const [notALink, setNotALink] = useState(false)
+
+  async function check(e: React.FormEvent) {
+    e.preventDefault()
+    const res = await fetch("/api/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ link }),
+    })
+    if (!res.ok) {
+      setNotALink(true)
+      return
+    }
+    setNotALink(false)
+    setResult(await res.json())
+  }
+
+  function reset() {
+    setLink("")
+    setResult(null)
+    setNotALink(false)
+  }
 
   return (
     <div className="min-h-dvh">
@@ -9,31 +43,184 @@ export default function App() {
         <p className="mx-auto max-w-[480px] px-5 py-[18px] text-base font-extrabold tracking-tight">Cek Link</p>
       </header>
       <main className="mx-auto max-w-[480px] px-5 py-6">
-        <h1 className="mb-2 text-[22px] leading-tight font-bold">Dapat link mencurigakan?</h1>
-        <p className="mb-5 text-[15px] leading-relaxed text-muted-foreground">
-          Tempel link-nya di sini. Kami jelaskan dalam bahasa sehari-hari apakah link itu berbahaya.
-        </p>
-        <form onSubmit={(e) => e.preventDefault()}>
-          <input
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder="Tempel link di sini"
-            className="w-full rounded-lg border bg-background p-3.5 text-[15px] placeholder:text-muted-foreground"
-          />
-          <button
-            type="submit"
-            className="mt-3 w-full rounded-lg bg-primary p-3.5 text-base font-semibold text-primary-foreground"
-          >
-            Cek link
-          </button>
-        </form>
-        <p className="mt-3.5 text-[13px] leading-relaxed text-muted-foreground">
-          Kami tidak membuka link Anda. Kami hanya membaca alamatnya.
-        </p>
+        {result ? <ResultView result={result} onReset={reset} /> : (
+          <>
+            <h1 className="mb-2 text-[22px] leading-tight font-bold">Dapat link mencurigakan?</h1>
+            <p className="mb-5 text-[15px] leading-relaxed text-muted-foreground">
+              Tempel link-nya di sini. Kami jelaskan dalam bahasa sehari-hari apakah link itu berbahaya.
+            </p>
+            <form onSubmit={check}>
+              <input
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder="Tempel link di sini"
+                aria-invalid={notALink}
+                className={`w-full rounded-lg border bg-background p-3.5 text-[15px] placeholder:text-muted-foreground ${notALink ? "border-destructive" : ""}`}
+              />
+              {notALink && (
+                <p className="mt-2 text-sm leading-relaxed text-destructive">
+                  Ini bukan link yang bisa kami cek. Contoh link: bca.co.id/promo
+                </p>
+              )}
+              <button
+                type="submit"
+                className="mt-3 w-full rounded-lg bg-primary p-3.5 text-base font-semibold text-primary-foreground"
+              >
+                Cek link
+              </button>
+            </form>
+            <p className="mt-3.5 text-[13px] leading-relaxed text-muted-foreground">
+              Kami tidak membuka link Anda. Kami hanya membaca alamatnya.
+            </p>
+          </>
+        )}
       </main>
     </div>
+  )
+}
+
+function ResultView({ result, onReset }: { result: CheckResult; onReset: () => void }) {
+  const { verdict, reason, owner } = result
+  const brand = result.brand?.name ?? ""
+  const official = result.brand?.officialDomains ?? []
+
+  return (
+    <>
+      <Badge verdict={verdict} />
+      <h1 className="mb-3 text-[22px] leading-tight font-bold">{title(result)}</h1>
+      <p className="mb-[18px] rounded-lg bg-primary-soft px-3 py-2.5 text-sm break-all text-muted-foreground">
+        <LinkWithOwner link={result.link} owner={owner} />
+      </p>
+
+      {verdict === "official" && (
+        <>
+          <Section title="Yang kami temukan">
+            Alamat <b>{owner}</b> ada di daftar alamat resmi {brand} yang kami simpan.
+          </Section>
+          <Section title="Yang harus Anda lakukan">
+            Alamatnya asli. Tetap jangan beri PIN atau kode OTP ke siapa pun, termasuk yang mengaku petugas.
+          </Section>
+        </>
+      )}
+
+      {verdict === "danger" && (
+        <>
+          <Section title="Yang kami temukan">
+            {reason === "official_prefix" ? (
+              <>
+                Alamat ini diawali <b>{official.find((d) => result.host.startsWith(d + ".")) ?? official[0]}</b>, tapi
+                pemilik sebenarnya adalah <b>{owner}</b>. Pemilik alamat dibaca dari bagian paling kanan sebelum garis
+                miring pertama.
+              </>
+            ) : (
+              <>
+                Link ini memakai alamat <b>{owner}</b>. Alamat resmi {brand} adalah <Domains list={official} />.{" "}
+                {reason === "lookalike"
+                  ? "Bedanya hanya satu huruf."
+                  : `Kata "${result.keyword}" di dalam alamat tidak membuat link ini milik ${brand}.`}
+              </>
+            )}
+          </Section>
+          <Section title="Kenapa berbahaya">
+            {reason === "lookalike"
+              ? "Penipu membuat alamat yang beda satu huruf supaya tidak ketahuan saat dibaca sekilas."
+              : "Penipu memasang nama merek di alamat palsu supaya terlihat resmi. Data yang Anda isi di sana langsung sampai ke penipu."}
+          </Section>
+          <Section title="Yang harus Anda lakukan">
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Jangan isi apa pun di link ini.</li>
+              <li>Jangan beri PIN atau kode OTP ke siapa pun.</li>
+              <li>Kalau ragu, hubungi {brand} lewat aplikasi atau situs resminya.</li>
+            </ol>
+          </Section>
+        </>
+      )}
+
+      {verdict === "unknown" && (
+        <>
+          <Section title="Yang kami temukan">
+            Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
+          </Section>
+          <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
+            <b className="mb-0.5 block">Gembok di browser bukan tanda aman</b>
+            Gembok hanya berarti koneksi Anda terenkripsi. Penipu juga bisa memasang gembok dengan gratis.
+          </div>
+          <Section title="Yang harus Anda lakukan">
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Jangan transfer uang atau isi PIN dan OTP sebelum yakin.</li>
+              <li>Tawaran untung pasti atau batas waktu sempit adalah tanda penipuan.</li>
+            </ol>
+          </Section>
+        </>
+      )}
+
+      <button
+        type="button"
+        onClick={onReset}
+        className="mt-5 w-full rounded-lg border border-primary bg-background p-3.5 text-base font-semibold text-primary"
+      >
+        Cek link lain
+      </button>
+    </>
+  )
+}
+
+function title({ verdict, reason, brand }: CheckResult): string {
+  const name = brand?.name ?? ""
+  if (verdict === "official") return `Ini alamat resmi ${name}`
+  if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
+  if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
+  return `Ini bukan link resmi ${name}`
+}
+
+function Badge({ verdict }: { verdict: CheckResult["verdict"] }) {
+  const style = {
+    danger: "bg-danger-bg text-destructive",
+    official: "bg-safe-bg text-safe",
+    unknown: "border bg-unknown-bg text-unknown",
+  }[verdict]
+  const label = { danger: "BAHAYA", official: "RESMI", unknown: "BELUM DIKENAL" }[verdict]
+  return (
+    <span className={`mb-2.5 inline-block rounded-full px-2.5 py-1 text-[13px] font-bold tracking-wide ${style}`}>
+      {label}
+    </span>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mb-4">
+      <h2 className="mb-1.5 text-[13px] font-bold tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <div className="text-[15px] leading-relaxed">{children}</div>
+    </section>
+  )
+}
+
+// LinkWithOwner prints the link with the owner part in bold, as in the mockup.
+function LinkWithOwner({ link, owner }: { link: string; owner: string }) {
+  const i = link.indexOf(owner)
+  if (i < 0) return <>{link}</>
+  return (
+    <>
+      {link.slice(0, i)}
+      <b className="text-foreground">{owner}</b>
+      {link.slice(i + owner.length)}
+    </>
+  )
+}
+
+function Domains({ list }: { list: string[] }) {
+  return (
+    <>
+      {list.map((d, i) => (
+        <span key={d}>
+          {i > 0 && (i === list.length - 1 ? " dan " : ", ")}
+          <b>{d}</b>
+        </span>
+      ))}
+    </>
   )
 }
