@@ -27,6 +27,7 @@ const (
 	ReasonOfficialDomain = "official_domain"
 	ReasonOfficialPrefix = "official_prefix"
 	ReasonBrandInHost    = "brand_in_host"
+	ReasonLookalike      = "lookalike"
 	ReasonNoMatch        = "no_match"
 )
 
@@ -44,6 +45,8 @@ type Result struct {
 	Host    string     `json:"host"`
 	Owner   string     `json:"owner"`
 	Brand   *BrandInfo `json:"brand"`
+	// Keyword is the brand keyword found in the host, set only for brand_in_host.
+	Keyword string `json:"keyword,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
@@ -76,26 +79,78 @@ func Check(input string) (Result, error) {
 			}
 		}
 	}
-	if b, ok := brandInHost(host); ok {
-		res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonBrandInHost, b.info()
+	if b, k, ok := brandInHost(host); ok {
+		res.Verdict, res.Reason, res.Brand, res.Keyword = VerdictDanger, ReasonBrandInHost, b.info(), k
+		return res, nil
+	}
+	if b, ok := lookalike(owner); ok {
+		res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonLookalike, b.info()
 		return res, nil
 	}
 	return res, nil
 }
 
-// brandInHost finds a brand keyword anywhere in the host, glued words included.
-// When several brands match, the longest keyword wins.
-func brandInHost(host string) (brand, bool) {
-	var best brand
-	bestLen := 0
+// minLookalikeKeyword is the shortest keyword checked for one-letter lookalikes;
+// shorter keywords match too many ordinary words.
+const minLookalikeKeyword = 5
+
+// lookalike reports a brand whose keyword is one letter away from the owner's name,
+// the owner without its public suffix (tokopedla.com -> tokopedla).
+func lookalike(owner string) (brand, bool) {
+	suffix, _ := publicsuffix.PublicSuffix(owner)
+	name := strings.TrimSuffix(owner, "."+suffix)
 	for _, b := range brands {
 		for _, k := range b.Keywords {
-			if len(k) > bestLen && strings.Contains(host, k) {
-				best, bestLen = b, len(k)
+			if len(k) >= minLookalikeKeyword && oneEditApart(name, k) {
+				return b, true
 			}
 		}
 	}
-	return best, bestLen > 0
+	return brand{}, false
+}
+
+// oneEditApart reports whether a and b differ by exactly one substituted, inserted,
+// deleted, or swapped-neighbour letter.
+func oneEditApart(a, b string) bool {
+	if a == b {
+		return false
+	}
+	if len(a) < len(b) {
+		a, b = b, a
+	}
+	switch len(a) - len(b) {
+	case 0:
+		i := 0
+		for a[i] == b[i] {
+			i++
+		}
+		if a[i+1:] == b[i+1:] {
+			return true // substitution
+		}
+		return i+1 < len(a) && a[i] == b[i+1] && a[i+1] == b[i] && a[i+2:] == b[i+2:] // swap
+	case 1:
+		i := 0
+		for i < len(b) && a[i] == b[i] {
+			i++
+		}
+		return a[i+1:] == b[i:] // insertion or deletion
+	}
+	return false
+}
+
+// brandInHost finds a brand keyword anywhere in the host, glued words included.
+// When several brands match, the longest keyword wins.
+func brandInHost(host string) (brand, string, bool) {
+	var best brand
+	keyword := ""
+	for _, b := range brands {
+		for _, k := range b.Keywords {
+			if len(k) > len(keyword) && strings.Contains(host, k) {
+				best, keyword = b, k
+			}
+		}
+	}
+	return best, keyword, keyword != ""
 }
 
 // parse trims the paste, adds https:// when no scheme is given and lowercases the host.

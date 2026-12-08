@@ -4,5 +4,107 @@
     "keywords": ["bca"],
     "officialDomains": ["bca.co.id", "klikbca.com"],
     "source": "https://www.bca.co.id/id/informasi/awas-modus/2025/11/27/09/11/waspada-penipuan-phishing-website-palsu-klikbca-bisnis"
+  },
+  {
+    "name": "BRI",
+    "keywords": ["bri"],
+    "officialDomains": ["bri.co.id"],
+    "source": "https://bri.co.id/web/guest/en/promo-news-detail/2936"
+  },
+  {
+    "name": "BNI",
+    "keywords": ["bni"],
+    "officialDomains": ["bni.co.id"],
+    "source": "https://www.bni.co.id/id-id/beranda/kabar-bni/berita/articleid/26565"
+  },
+  {
+    "name": "Mandiri",
+    "keywords": ["mandiri"],
+    "officialDomains": ["bankmandiri.co.id"],
+    "source": "https://www.bankmandiri.co.id/tips-aman-transaksi"
+  },
+  {
+    "name": "BSI",
+    "keywords": ["bankbsi"],
+    "officialDomains": ["bankbsi.co.id"],
+    "source": "https://www.bankbsi.co.id/news-update/berita/hati-hati-penipuan-jelang-idul-adha-bsi-himbau-nasabah-cek-informasi-di-kanal-resmi"
+  },
+  {
+    "name": "DANA",
+    "keywords": ["dana"],
+    "officialDomains": ["dana.id"],
+    "source": "https://a.m.dana.id/danaweb/web/tips.html"
+  },
+  {
+    "name": "OVO",
+    "keywords": ["ovo"],
+    "officialDomains": ["ovo.id"],
+    "source": "https://www.ovo.id/information"
+  },
+  {
+    "name": "GoPay",
+    "keywords": ["gopay"],
+    "officialDomains": ["gopay.co.id"],
+    "source": "https://gopay.co.id/blog/cara-jaga-saldo-gopay-dari-scammer"
+  },
+  {
+    "name": "Shopee",
+    "keywords": ["shopee"],
+    "officialDomains": ["shopee.co.id", "shp.ee"],
+    "source": "https://help.shopee.co.id/4/article/179014-[Keamanan-Akun]-Bagaimana-caranya-agar-saya-terhindar-dari-penipuan-Fake-BTS"
+  },
+  {
+    "name": "Tokopedia",
+    "keywords": ["tokopedia"],
+    "officialDomains": ["tokopedia.com"],
+    "source": "https://www.tokopedia.com/help/article/waspada-terhadap-modus-penipuan-online"
+  },
+  {
+    "name": "Lazada",
+    "keywords": ["lazada"],
+    "officialDomains": ["lazada.co.id"],
+    "source": "https://www.lazada.co.id/helpcenter/"
+  },
+  {
+    "name": "Blibli",
+    "keywords": ["blibli"],
+    "officialDomains": ["blibli.com"],
+    "source": "https://about.blibli.com/en/media/press-release/jangan-sampai-lengah-blibli-ingatkan-transaksi-dan-komunikasi-hanya-di-platform-resmi"
+  },
+  {
+    "name": "JNE",
+    "keywords": ["jne"],
+    "officialDomains": ["jne.co.id"],
+    "source": "https://jne.co.id/"
+  },
+  {
+    "name": "J&T Express",
+    "keywords": ["jnt"],
+    "officialDomains": ["jet.co.id"],
+    "source": "https://jet.co.id/news/news?show=228"
+  },
+  {
+    "name": "SiCepat",
+    "keywords": ["sicepat"],
+    "officialDomains": ["sicepat.com"],
+    "source": "https://www.sicepat.com/"
+  },
+  {
+    "name": "Pos Indonesia",
+    "keywords": ["posindonesia"],
+    "officialDomains": ["posindonesia.co.id"],
+    "source": "https://www.posindonesia.co.id/en/articles/detail/klarifikasi-pos-indonesia-terkait-informasi-hoax-tentang-program-hadiah"
+  },
+  {
+    "name": "Pertamina",
+    "keywords": ["pertamina"],
+    "officialDomains": ["pertamina.com", "mypertamina.id"],
+    "source": "https://www.pertamina.com/id/waspada-penipuan"
+  },
+  {
+    "name": "PLN",
+    "keywords": ["pln"],
+    "officialDomains": ["pln.co.id"],
+    "source": "https://web.pln.co.id/media/siaran-pers/2023/08/waspada-penipuan-semua-layanan-pln-terpusat-hanya-lewat-pln-mobile"
   }
 ]
