@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io/fs"
+	"net"
 	"net/http"
 	"time"
 
@@ -54,7 +55,10 @@ func check(w http.ResponseWriter, r *http.Request) {
 	if unshort.IsShortener(res.Host) {
 		res = traceShort(r.Context(), res)
 	}
-	res = addAge(r.Context(), res)
+	// An IP address has no registration date; an untraceable short link has no owner to ask about.
+	if res.Reason != checker.ReasonUntraceable && net.ParseIP(res.Host) == nil {
+		res = addAge(r.Context(), res)
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 
