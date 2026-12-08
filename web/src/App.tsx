@@ -31,6 +31,7 @@ export default function App() {
   const [link, setLink] = useState("")
   const [result, setResult] = useState<CheckResult | null>(null)
   const [notALink, setNotALink] = useState(false)
+  const [tooMany, setTooMany] = useState(false)
 
   async function check(e: React.FormEvent) {
     e.preventDefault()
@@ -39,8 +40,9 @@ export default function App() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ link }),
     })
+    setTooMany(res.status === 429)
     if (!res.ok) {
-      setNotALink(true)
+      setNotALink(res.status !== 429)
       return
     }
     setNotALink(false)
@@ -51,6 +53,7 @@ export default function App() {
     setLink("")
     setResult(null)
     setNotALink(false)
+    setTooMany(false)
   }
 
   return (
@@ -79,6 +82,11 @@ export default function App() {
               {notALink && (
                 <p className="mt-2 text-sm leading-relaxed text-destructive">
                   Ini bukan link yang bisa kami cek. Contoh link: bca.co.id/promo
+                </p>
+              )}
+              {tooMany && (
+                <p className="mt-2 text-sm leading-relaxed text-destructive">
+                  Terlalu banyak pengecekan dari jaringan Anda. Coba lagi dalam 1 menit.
                 </p>
               )}
               <button

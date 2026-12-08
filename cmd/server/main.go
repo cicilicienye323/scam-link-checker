@@ -38,11 +38,7 @@ func main() {
 		log.Fatalf("load web ui: %v", err)
 	}
 
-	srv := &http.Server{
-		Addr:              "127.0.0.1:" + port,
-		Handler:           server.New(db, static),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
+	srv := newHTTPServer("127.0.0.1:"+port, server.New(db, static))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -59,6 +55,19 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("shutdown: %v", err)
+	}
+}
+
+// newHTTPServer sets the limits every connection gets. A check needs at most about 8.3 seconds
+// (short link trace 5 s, RDAP 3.3 s), so WriteTimeout leaves room for both.
+func newHTTPServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      20 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 }
 

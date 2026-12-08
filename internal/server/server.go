@@ -19,7 +19,7 @@ import (
 func New(db *sql.DB, static fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
-	mux.HandleFunc("POST /api/check", check)
+	mux.Handle("POST /api/check", newVisitorLimit().wrap(http.HandlerFunc(check)))
 	mux.Handle("GET /", http.FileServerFS(static))
 	return mux
 }
@@ -33,6 +33,12 @@ var (
 	// rdapBase, when set, replaces the RDAP server URL for a top-level domain; "" means none.
 	rdapBase func(tld string) string
 )
+
+// maxTraces is how many short link traces may run at once across all visitors, so a flood of
+// checks cannot get the server's address blocked by bit.ly and the other shorteners.
+const maxTraces = 20
+
+var traceSlots = make(chan struct{}, maxTraces)
 
 // maxCheckBody caps the request body; a valid link is at most checker.MaxLinkLength.
 const maxCheckBody = 4096
@@ -67,6 +73,12 @@ func traceShort(ctx context.Context, short checker.Result) checker.Result {
 	untraceable := checker.Result{
 		Verdict: checker.VerdictUnknown, Reason: checker.ReasonUntraceable,
 		Link: short.Link, Host: short.Host, Owner: short.Owner, ShortLink: short.Link,
+	}
+	select {
+	case traceSlots <- struct{}{}:
+		defer func() { <-traceSlots }()
+	default:
+		return untraceable
 	}
 	tracer := unshort.New(unshort.Options{Addr: shortenerAddr, AllowPrivate: !blockPrivateIPs})
 	target, err := tracer.Trace(ctx, short.Link)
