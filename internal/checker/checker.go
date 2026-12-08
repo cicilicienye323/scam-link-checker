@@ -25,6 +25,7 @@ const (
 	VerdictUnknown  = "unknown"
 
 	ReasonOfficialDomain = "official_domain"
+	ReasonBrandInHost    = "brand_in_host"
 	ReasonNoMatch        = "no_match"
 )
 
@@ -66,7 +67,26 @@ func Check(input string) (Result, error) {
 			return res, nil
 		}
 	}
+	if b, ok := brandInHost(host); ok {
+		res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonBrandInHost, b.info()
+		return res, nil
+	}
 	return res, nil
+}
+
+// brandInHost finds a brand keyword anywhere in the host, glued words included.
+// When several brands match, the longest keyword wins.
+func brandInHost(host string) (brand, bool) {
+	var best brand
+	bestLen := 0
+	for _, b := range brands {
+		for _, k := range b.Keywords {
+			if len(k) > bestLen && strings.Contains(host, k) {
+				best, bestLen = b, len(k)
+			}
+		}
+	}
+	return best, bestLen > 0
 }
 
 // parse trims the paste, adds https:// when no scheme is given and lowercases the host.
