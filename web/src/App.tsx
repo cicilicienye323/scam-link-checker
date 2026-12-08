@@ -120,6 +120,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         <>
           <Section title="Yang kami temukan">
             Alamat <b>{owner}</b> ada di daftar alamat resmi {brand} yang kami simpan.
+            <AgeLine result={result} />
           </Section>
           <Section title="Yang harus Anda lakukan">
             Alamatnya asli. Tetap jangan beri PIN atau kode OTP ke siapa pun, termasuk yang mengaku petugas.
@@ -218,6 +219,13 @@ const newAddressDays = 30
 function AgeLine({ result }: { result: CheckResult }) {
   if (!result.registeredAt) return null
   const at = new Date(result.registeredAt)
+  if (result.verdict === "official") {
+    return (
+      <p className="mt-2">
+        Alamat ini didaftarkan sejak tahun <b>{wib(at, { year: "numeric" })}</b>.
+      </p>
+    )
+  }
   const date = wib(at, { day: "numeric", month: "long", year: "numeric" })
   const days = ageInDays(at)
   if (days < newAddressDays) {
