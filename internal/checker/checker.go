@@ -64,7 +64,7 @@ func Check(input string) (Result, error) {
 		return Result{}, err
 	}
 	host := u.Hostname()
-	res := Result{Verdict: VerdictUnknown, Reason: ReasonNoMatch, Link: u.String(), Host: host, Owner: host}
+	res := Result{Verdict: VerdictUnknown, Reason: ReasonNoMatch, Link: displayLink(u), Host: host, Owner: host}
 	if net.ParseIP(host) != nil {
 		return res, nil
 	}
@@ -159,6 +159,14 @@ func brandInHost(host string) (brand, string, bool) {
 		}
 	}
 	return best, keyword, keyword != ""
+}
+
+// displayLink writes the link with the host in its own letters; url.URL.String
+// would turn letters from other alphabets into %XX codes.
+func displayLink(u *url.URL) string {
+	s := u.String()
+	escaped := strings.TrimPrefix((&url.URL{Scheme: "x", Host: u.Host}).String(), "x://")
+	return strings.Replace(s, "//"+escaped, "//"+u.Host, 1)
 }
 
 // parse trims the paste, adds https:// when no scheme is given and lowercases the host.
