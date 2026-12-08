@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cicilicienye323/scam-link-checker/internal/checker"
+	"github.com/cicilicienye323/scam-link-checker/internal/unshort"
 )
 
 // New returns the HTTP handler: the health check and the built web UI.
@@ -20,6 +21,14 @@ func New(db *sql.DB, static fs.FS) http.Handler {
 	mux.Handle("GET /", http.FileServerFS(static))
 	return mux
 }
+
+// Test seams for short link tracing. Only tests in this package change them.
+var (
+	// shortenerAddr, when set, replaces the network address dialed for a shortener.
+	shortenerAddr func(addr string) string
+	// blockPrivateIPs refuses connections to loopback, private and link-local addresses.
+	blockPrivateIPs = true
+)
 
 // maxCheckBody caps the request body; a valid link is at most checker.MaxLinkLength.
 const maxCheckBody = 4096
@@ -39,7 +48,29 @@ func check(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "not_a_link"})
 		return
 	}
+	if unshort.IsShortener(res.Host) {
+		res = traceShort(r.Context(), res)
+	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// traceShort judges the target of a short link, or marks the link untraceable.
+func traceShort(ctx context.Context, short checker.Result) checker.Result {
+	untraceable := checker.Result{
+		Verdict: checker.VerdictUnknown, Reason: checker.ReasonUntraceable,
+		Link: short.Link, Host: short.Host, Owner: short.Owner, ShortLink: short.Link,
+	}
+	tracer := unshort.New(unshort.Options{Addr: shortenerAddr, AllowPrivate: !blockPrivateIPs})
+	target, err := tracer.Trace(ctx, short.Link)
+	if err != nil {
+		return untraceable
+	}
+	res, err := checker.Check(target)
+	if err != nil {
+		return untraceable
+	}
+	res.ShortLink = short.Link
+	return res
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

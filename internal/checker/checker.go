@@ -29,6 +29,8 @@ const (
 	ReasonBrandInHost    = "brand_in_host"
 	ReasonLookalike      = "lookalike"
 	ReasonNoMatch        = "no_match"
+	// ReasonUntraceable is set by the server when a short link's target stays unknown.
+	ReasonUntraceable = "untraceable"
 )
 
 // BrandInfo is the brand named in a result.
@@ -47,6 +49,8 @@ type Result struct {
 	Brand   *BrandInfo `json:"brand"`
 	// Keyword is the brand keyword found in the host, set only for brand_in_host.
 	Keyword string `json:"keyword,omitempty"`
+	// ShortLink is the pasted short link, set by the server when the result is for its target.
+	ShortLink string `json:"shortLink,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
