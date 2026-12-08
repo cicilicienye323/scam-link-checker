@@ -81,6 +81,9 @@ func (c *Client) Registered(ctx context.Context, domain string) (time.Time, erro
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 
+	if !isDomainName(domain) {
+		return time.Time{}, ErrUnknown
+	}
 	base := c.base(domain[strings.LastIndex(domain, ".")+1:])
 	if base == "" {
 		return time.Time{}, ErrUnknown
@@ -114,4 +117,19 @@ func (c *Client) Registered(ctx context.Context, domain string) (time.Time, erro
 		}
 	}
 	return time.Time{}, ErrUnknown
+}
+
+// isDomainName reports whether domain holds only a-z, 0-9, "-" and ".", so it goes into
+// the request path as is. limit: names in other scripts are not converted to punycode
+// (xn--), so their age stays unknown.
+func isDomainName(domain string) bool {
+	if domain == "" {
+		return false
+	}
+	for _, r := range domain {
+		if !('a' <= r && r <= 'z' || '0' <= r && r <= '9' || r == '-' || r == '.') {
+			return false
+		}
+	}
+	return true
 }
