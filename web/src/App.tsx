@@ -128,7 +128,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
               <LinkWithOwner link={result.link} owner={owner} fakes={result.fakeLetters ?? []} />
             </div>
             {result.fakeLetters?.length ? (
-              <small className="mt-1 block text-[13px]">
+              <small className="mt-1 block text-[13px] break-normal">
                 Huruf yang ditandai adalah {scriptWords(result.fakeLetters)}, bukan huruf{" "}
                 {joinWords(unique(result.fakeLetters.map((f) => f.looksLike)))} biasa.
               </small>
