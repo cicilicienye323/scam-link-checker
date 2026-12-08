@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cicilicienye323/scam-link-checker/internal/checker"
+	"github.com/cicilicienye323/scam-link-checker/internal/rdap"
 	"github.com/cicilicienye323/scam-link-checker/internal/unshort"
 )
 
@@ -28,6 +29,8 @@ var (
 	shortenerAddr func(addr string) string
 	// blockPrivateIPs refuses connections to loopback, private and link-local addresses.
 	blockPrivateIPs = true
+	// rdapBase, when set, replaces the RDAP server URL for a top-level domain; "" means none.
+	rdapBase func(tld string) string
 )
 
 // maxCheckBody caps the request body; a valid link is at most checker.MaxLinkLength.
@@ -51,6 +54,7 @@ func check(w http.ResponseWriter, r *http.Request) {
 	if unshort.IsShortener(res.Host) {
 		res = traceShort(r.Context(), res)
 	}
+	res = addAge(r.Context(), res)
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -70,6 +74,18 @@ func traceShort(ctx context.Context, short checker.Result) checker.Result {
 		return untraceable
 	}
 	res.ShortLink = short.Link
+	return res
+}
+
+// addAge adds when the owner was registered. The verdict never changes because of it.
+func addAge(ctx context.Context, res checker.Result) checker.Result {
+	client := rdap.New(rdap.Options{Base: rdapBase, AllowPrivate: !blockPrivateIPs})
+	at, err := client.Registered(ctx, res.Owner)
+	if err != nil {
+		res.Age = "unknown"
+		return res
+	}
+	res.RegisteredAt = at.Format(time.RFC3339)
 	return res
 }
 

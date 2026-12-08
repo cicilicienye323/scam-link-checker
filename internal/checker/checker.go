@@ -51,6 +51,10 @@ type Result struct {
 	Keyword string `json:"keyword,omitempty"`
 	// ShortLink is the pasted short link, set by the server when the result is for its target.
 	ShortLink string `json:"shortLink,omitempty"`
+	// RegisteredAt is when the owner was registered (RFC 3339, UTC), set by the server from RDAP.
+	RegisteredAt string `json:"registeredAt,omitempty"`
+	// Age is "unknown" when RDAP was asked but gave no registration date.
+	Age string `json:"age,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
