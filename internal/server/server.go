@@ -8,14 +8,44 @@ import (
 	"io/fs"
 	"net/http"
 	"time"
+
+	"github.com/cicilicienye323/scam-link-checker/internal/checker"
 )
 
 // New returns the HTTP handler: the health check and the built web UI.
 func New(db *sql.DB, static fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
+	mux.HandleFunc("POST /api/check", check)
 	mux.Handle("GET /", http.FileServerFS(static))
 	return mux
+}
+
+// maxCheckBody caps the request body; a valid link is at most checker.MaxLinkLength.
+const maxCheckBody = 4096
+
+// check judges one pasted link. Bad input of any kind is answered with not_a_link.
+func check(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Link string `json:"link"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxCheckBody)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "not_a_link"})
+		return
+	}
+	res, err := checker.Check(req.Link)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "not_a_link"})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 // healthz reports 200 when the database answers a ping, 503 otherwise.
