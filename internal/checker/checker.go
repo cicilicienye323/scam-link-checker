@@ -190,6 +190,13 @@ func brandInHost(host string) (brand, string, bool) {
 	return best, keyword, keyword != ""
 }
 
+// browserIDNA is idna.Lookup without the two rules browsers skip (WHATWG URL "domain to
+// ASCII"): "_" in a label and "--" at positions 3-4 are allowed, so such hosts are still checked.
+var browserIDNA = idna.New(
+	idna.MapForLookup(), idna.BidiRule(), idna.Transitional(false),
+	idna.StrictDomainName(false), idna.CheckHyphens(false),
+)
+
 func isPlainASCII(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= 0x80 {
@@ -204,7 +211,11 @@ func isPlainASCII(s string) bool {
 func displayLink(u *url.URL) string {
 	s := u.String()
 	escaped := strings.TrimPrefix((&url.URL{Scheme: "x", Host: u.Host}).String(), "x://")
-	return strings.Replace(s, "//"+escaped, "//"+u.Host, 1)
+	before := u.Scheme + "://"
+	if u.User != nil {
+		before += u.User.String() + "@"
+	}
+	return strings.Replace(s, before+escaped, before+u.Host, 1)
 }
 
 // parse trims the paste, adds https:// when no scheme is given and lowercases the host.
@@ -223,12 +234,13 @@ func parse(input string) (*url.URL, error) {
 	u.Host = strings.ToLower(u.Host)
 	if host := u.Hostname(); !isPlainASCII(host) || strings.Contains(host, "xn--") {
 		// The same rules browsers use: xn-- is decoded, full-width letters become plain ones.
-		uni, err := idna.Lookup.ToUnicode(host)
+		uni, err := browserIDNA.ToUnicode(host)
 		if err != nil {
 			return nil, ErrNotALink
 		}
+		port := u.Port()
 		u.Host = uni
-		if port := u.Port(); port != "" {
+		if port != "" {
 			u.Host += ":" + port
 		}
 	}
