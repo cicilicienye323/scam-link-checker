@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react"
 // Mirrors internal/checker.Result. The server sends codes; the plain-language text lives here.
 type CheckResult = {
   verdict: "official" | "danger" | "unknown"
-  reason: "official_domain" | "official_prefix" | "brand_in_host" | "lookalike" | "no_match"
+  reason: "official_domain" | "official_prefix" | "brand_in_host" | "lookalike" | "no_match" | "untraceable"
   link: string
   host: string
   owner: string
@@ -94,15 +94,24 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
       <Badge verdict={verdict} />
       <h1 className="mb-3 text-[22px] leading-tight font-bold">{title(result)}</h1>
       <div className="mb-[18px] rounded-lg bg-primary-soft px-3 py-2.5 text-sm break-all text-muted-foreground">
-        {result.shortLink && (
+        {reason === "untraceable" ? (
           <>
             <div>{result.shortLink}</div>
-            <div className="my-0.5">↓ link pendek ini mengarah ke</div>
+            <small className="mt-1 block text-[13px]">Layanan pemendek link tidak memberi tahu tujuannya.</small>
+          </>
+        ) : (
+          <>
+            {result.shortLink && (
+              <>
+                <div>{result.shortLink}</div>
+                <div className="my-0.5">↓ link pendek ini mengarah ke</div>
+              </>
+            )}
+            <div>
+              <LinkWithOwner link={result.link} owner={owner} />
+            </div>
           </>
         )}
-        <div>
-          <LinkWithOwner link={result.link} owner={owner} />
-        </div>
       </div>
 
       {verdict === "official" && (
@@ -149,7 +158,16 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         </>
       )}
 
-      {verdict === "unknown" && (
+      {reason === "untraceable" && (
+        <Section title="Yang harus Anda lakukan">
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Jangan buka link pendek yang tidak bisa dicek tujuannya.</li>
+            <li>Minta pengirim memberi alamat lengkapnya, lalu cek lagi di sini.</li>
+          </ol>
+        </Section>
+      )}
+
+      {verdict === "unknown" && reason !== "untraceable" && (
         <>
           <Section title="Yang kami temukan">
             Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
@@ -181,6 +199,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
 function title({ verdict, reason, brand }: CheckResult): string {
   const name = brand?.name ?? ""
   if (verdict === "official") return `Ini alamat resmi ${name}`
+  if (reason === "untraceable") return "Kami tidak bisa melihat ke mana link pendek ini mengarah"
   if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
   if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
   return `Ini bukan link resmi ${name}`
