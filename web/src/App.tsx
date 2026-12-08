@@ -21,6 +21,7 @@ type CheckResult = {
   age?: "unknown"
   looksLike?: string
   fakeLetters?: FakeLetter[]
+  mixedScript?: boolean
 }
 
 // FakeLetter is a letter from another alphabet that looks like the Latin letter it copies.
@@ -209,6 +210,13 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
             Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
             <AgeLine result={result} />
           </Section>
+          {result.mixedScript && (
+            <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
+              <b className="mb-0.5 block">Alamat ini memakai huruf dari alfabet lain</b>
+              Alamat ini mencampur huruf biasa dengan huruf yang bentuknya sama dari alfabet lain. Alamat usaha yang
+              jujur jarang mencampur alfabet.
+            </div>
+          )}
           {result.registeredAt && ageInDays(new Date(result.registeredAt)) < newAddressDays && (
             <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
               <b className="mb-0.5 block">Alamat baru sering dipakai penipu</b>
