@@ -9,6 +9,7 @@ type CheckResult = {
   owner: string
   brand: { name: string; officialDomains: string[] } | null
   keyword?: string
+  shortLink?: string
 }
 
 export default function App() {
@@ -92,9 +93,17 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
     <>
       <Badge verdict={verdict} />
       <h1 className="mb-3 text-[22px] leading-tight font-bold">{title(result)}</h1>
-      <p className="mb-[18px] rounded-lg bg-primary-soft px-3 py-2.5 text-sm break-all text-muted-foreground">
-        <LinkWithOwner link={result.link} owner={owner} />
-      </p>
+      <div className="mb-[18px] rounded-lg bg-primary-soft px-3 py-2.5 text-sm break-all text-muted-foreground">
+        {result.shortLink && (
+          <>
+            <div>{result.shortLink}</div>
+            <div className="my-0.5">↓ link pendek ini mengarah ke</div>
+          </>
+        )}
+        <div>
+          <LinkWithOwner link={result.link} owner={owner} />
+        </div>
+      </div>
 
       {verdict === "official" && (
         <>
