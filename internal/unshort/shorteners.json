@@ -1,0 +1,10 @@
+[
+  { "name": "bit.ly", "source": "https://teknologi.bisnis.com/read/20210302/101/1362934/waspada-penipuan-berkedok-link-bitly-marak-di-media-sosial" },
+  { "name": "s.id", "source": "https://tools.malwaretips.com/url-scan/s.id" },
+  { "name": "tinyurl.com", "source": "https://abnormal.ai/blog/2026-attack-landscape-report-phishing" },
+  { "name": "t.ly", "source": "https://cofense.com/blog/the-6-url-shorteners-you-didn-t-know-were-helping-hackers" },
+  { "name": "rebrand.ly", "source": "https://cofense.com/blog/the-6-url-shorteners-you-didn-t-know-were-helping-hackers" },
+  { "name": "is.gd", "source": "https://cofense.com/blog/the-6-url-shorteners-you-didn-t-know-were-helping-hackers" },
+  { "name": "goo.su", "source": "https://cofense.com/blog/the-6-url-shorteners-you-didn-t-know-were-helping-hackers" },
+  { "name": "qrco.de", "source": "https://cofense.com/blog/the-6-url-shorteners-you-didn-t-know-were-helping-hackers" }
+]
