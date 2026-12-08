@@ -179,6 +179,13 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
             Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
             <AgeLine result={result} />
           </Section>
+          {result.registeredAt && ageInDays(new Date(result.registeredAt)) < newAddressDays && (
+            <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
+              <b className="mb-0.5 block">Alamat baru sering dipakai penipu</b>
+              Penipu membuat alamat baru terus-menerus, karena alamat lama cepat masuk daftar hitam. Usaha yang jujur
+              biasanya sudah memakai alamatnya bertahun-tahun.
+            </div>
+          )}
           {apk && <ApkWarning />}
           <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
             <b className="mb-0.5 block">Gembok di browser bukan tanda aman</b>
