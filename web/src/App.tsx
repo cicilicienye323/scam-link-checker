@@ -114,7 +114,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         {reason === "untraceable" ? (
           <>
             <div>{result.shortLink}</div>
-            <small className="mt-1 block text-[13px]">Layanan pemendek link tidak memberi tahu tujuannya.</small>
+            <small className="mt-1 block text-[13px] break-normal">Layanan pemendek link tidak memberi tahu tujuannya.</small>
           </>
         ) : (
           <>
