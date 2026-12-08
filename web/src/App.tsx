@@ -88,6 +88,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
   const { verdict, reason, owner } = result
   const brand = result.brand?.name ?? ""
   const official = result.brand?.officialDomains ?? []
+  const apk = verdict !== "official" && isApk(result.link)
 
   return (
     <>
@@ -143,6 +144,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
               </>
             )}
           </Section>
+          {apk && <ApkWarning />}
           <Section title="Kenapa berbahaya">
             {reason === "lookalike"
               ? "Penipu membuat alamat yang beda satu huruf supaya tidak ketahuan saat dibaca sekilas."
@@ -172,6 +174,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
           <Section title="Yang kami temukan">
             Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
           </Section>
+          {apk && <ApkWarning />}
           <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
             <b className="mb-0.5 block">Gembok di browser bukan tanda aman</b>
             Gembok hanya berarti koneksi Anda terenkripsi. Penipu juga bisa memasang gembok dengan gratis.
@@ -203,6 +206,25 @@ function title({ verdict, reason, brand }: CheckResult): string {
   if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
   if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
   return `Ini bukan link resmi ${name}`
+}
+
+// isApk reports whether the link path ends in .apk, an Android app installer.
+function isApk(link: string): boolean {
+  try {
+    return new URL(link).pathname.toLowerCase().endsWith(".apk")
+  } catch {
+    return false
+  }
+}
+
+function ApkWarning() {
+  return (
+    <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
+      <b className="mb-0.5 block">Link ini mengunduh file aplikasi (.apk)</b>
+      File ini memasang aplikasi di HP Anda. Bank, kurir, dan toko resmi tidak pernah meminta Anda memasang aplikasi
+      lewat link di chat.
+    </div>
+  )
 }
 
 function Badge({ verdict }: { verdict: CheckResult["verdict"] }) {
