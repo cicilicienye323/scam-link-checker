@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
 )
 
@@ -183,6 +184,15 @@ func brandInHost(host string) (brand, string, bool) {
 	return best, keyword, keyword != ""
 }
 
+func isPlainASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
 // displayLink writes the link with the host in its own letters; url.URL.String
 // would turn letters from other alphabets into %XX codes.
 func displayLink(u *url.URL) string {
@@ -205,6 +215,17 @@ func parse(input string) (*url.URL, error) {
 		return nil, ErrNotALink
 	}
 	u.Host = strings.ToLower(u.Host)
+	if host := u.Hostname(); !isPlainASCII(host) || strings.Contains(host, "xn--") {
+		// The same rules browsers use: xn-- is decoded, full-width letters become plain ones.
+		uni, err := idna.Lookup.ToUnicode(host)
+		if err != nil {
+			return nil, ErrNotALink
+		}
+		u.Host = uni
+		if port := u.Port(); port != "" {
+			u.Host += ":" + port
+		}
+	}
 	if host := u.Hostname(); !strings.Contains(host, ".") || strings.HasSuffix(host, ".") {
 		return nil, ErrNotALink
 	}
