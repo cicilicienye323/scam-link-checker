@@ -29,6 +29,8 @@ const (
 	ReasonBrandInHost    = "brand_in_host"
 	ReasonLookalike      = "lookalike"
 	ReasonNoMatch        = "no_match"
+	// ReasonHomograph means the address matches a brand once look-alike letters are read as Latin.
+	ReasonHomograph = "homograph"
 	// ReasonUntraceable is set by the server when a short link's target stays unknown.
 	ReasonUntraceable = "untraceable"
 )
@@ -55,6 +57,10 @@ type Result struct {
 	RegisteredAt string `json:"registeredAt,omitempty"`
 	// Age is "unknown" when RDAP was asked but gave no registration date.
 	Age string `json:"age,omitempty"`
+	// LooksLike is the owner with look-alike letters read as Latin, set only for homograph.
+	LooksLike string `json:"looksLike,omitempty"`
+	// FakeLetters lists the look-alike letters in the host, set for homograph.
+	FakeLetters []FakeLetter `json:"fakeLetters,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
@@ -73,29 +79,45 @@ func Check(input string) (Result, error) {
 		return Result{}, ErrNotALink
 	}
 	res.Owner = owner
+	if latin, fakes := latinForm(host); len(fakes) > 0 {
+		if latinOwner, err := publicsuffix.EffectiveTLDPlusOne(latin); err == nil {
+			var probe Result
+			if matchBrand(&probe, latin, latinOwner) {
+				res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonHomograph, probe.Brand
+				res.LooksLike, res.FakeLetters = latinOwner, fakes
+				return res, nil
+			}
+		}
+	}
+	matchBrand(&res, host, owner)
+	return res, nil
+}
+
+// matchBrand sets the verdict when host or its owner matches a brand, and reports whether it did.
+func matchBrand(res *Result, host, owner string) bool {
 	for _, b := range brands {
 		if slices.Contains(b.OfficialDomains, owner) {
 			res.Verdict, res.Reason, res.Brand = VerdictOfficial, ReasonOfficialDomain, b.info()
-			return res, nil
+			return true
 		}
 	}
 	for _, b := range brands {
 		for _, d := range b.OfficialDomains {
 			if strings.HasPrefix(host, d+".") {
 				res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonOfficialPrefix, b.info()
-				return res, nil
+				return true
 			}
 		}
 	}
 	if b, k, ok := brandInHost(host); ok {
 		res.Verdict, res.Reason, res.Brand, res.Keyword = VerdictDanger, ReasonBrandInHost, b.info(), k
-		return res, nil
+		return true
 	}
 	if b, ok := lookalike(owner); ok {
 		res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonLookalike, b.info()
-		return res, nil
+		return true
 	}
-	return res, nil
+	return false
 }
 
 // minLookalikeKeyword is the shortest keyword checked for one-letter lookalikes;
