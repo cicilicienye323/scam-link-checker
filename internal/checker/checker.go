@@ -25,6 +25,7 @@ const (
 	VerdictUnknown  = "unknown"
 
 	ReasonOfficialDomain = "official_domain"
+	ReasonOfficialPrefix = "official_prefix"
 	ReasonBrandInHost    = "brand_in_host"
 	ReasonNoMatch        = "no_match"
 )
@@ -65,6 +66,14 @@ func Check(input string) (Result, error) {
 		if slices.Contains(b.OfficialDomains, owner) {
 			res.Verdict, res.Reason, res.Brand = VerdictOfficial, ReasonOfficialDomain, b.info()
 			return res, nil
+		}
+	}
+	for _, b := range brands {
+		for _, d := range b.OfficialDomains {
+			if strings.HasPrefix(host, d+".") {
+				res.Verdict, res.Reason, res.Brand = VerdictDanger, ReasonOfficialPrefix, b.info()
+				return res, nil
+			}
 		}
 	}
 	if b, ok := brandInHost(host); ok {
