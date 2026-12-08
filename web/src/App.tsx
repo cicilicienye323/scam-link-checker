@@ -10,6 +10,7 @@ type CheckResult = {
   brand: { name: string; officialDomains: string[] } | null
   keyword?: string
   shortLink?: string
+  registeredAt?: string
 }
 
 export default function App() {
@@ -143,6 +144,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
                   : `Kata "${result.keyword}" di dalam alamat tidak membuat link ini milik ${brand}.`}
               </>
             )}
+            <AgeLine result={result} />
           </Section>
           {apk && <ApkWarning />}
           <Section title="Kenapa berbahaya">
@@ -173,6 +175,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         <>
           <Section title="Yang kami temukan">
             Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
+            <AgeLine result={result} />
           </Section>
           {apk && <ApkWarning />}
           <div className="mb-4 rounded-lg border px-3.5 py-3 text-sm leading-relaxed">
@@ -206,6 +209,35 @@ function title({ verdict, reason, brand }: CheckResult): string {
   if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
   if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
   return `Ini bukan link resmi ${name}`
+}
+
+// newAddressDays is the age below which an address counts as new.
+const newAddressDays = 30
+
+// AgeLine says when the address was registered, as days ago for a new address.
+function AgeLine({ result }: { result: CheckResult }) {
+  if (!result.registeredAt) return null
+  const at = new Date(result.registeredAt)
+  const date = wib(at, { day: "numeric", month: "long", year: "numeric" })
+  const days = ageInDays(at)
+  if (days < newAddressDays) {
+    return (
+      <p className="mt-2">
+        Alamat ini baru didaftarkan <b>{days} hari lalu</b>, pada {date}.
+      </p>
+    )
+  }
+  return <p className="mt-2">Alamat ini didaftarkan pada {date}.</p>
+}
+
+// ageInDays counts whole days from the registration to now, by the phone's clock.
+function ageInDays(at: Date): number {
+  return Math.floor((Date.now() - at.getTime()) / 86_400_000)
+}
+
+// wib formats a date in Indonesian for Western Indonesia Time.
+function wib(at: Date, parts: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("id-ID", { ...parts, timeZone: "Asia/Jakarta" }).format(at)
 }
 
 // isApk reports whether the link path ends in .apk, an Android app installer.
