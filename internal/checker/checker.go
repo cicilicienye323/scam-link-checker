@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
@@ -60,8 +61,10 @@ type Result struct {
 	Age string `json:"age,omitempty"`
 	// LooksLike is the owner with look-alike letters read as Latin, set only for homograph.
 	LooksLike string `json:"looksLike,omitempty"`
-	// FakeLetters lists the look-alike letters in the host, set for homograph.
+	// FakeLetters lists the look-alike letters in the host, set for homograph and mixed script.
 	FakeLetters []FakeLetter `json:"fakeLetters,omitempty"`
+	// MixedScript is true when a label mixes a-z with letters of another alphabet and no brand matched.
+	MixedScript bool `json:"mixedScript,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
@@ -90,7 +93,10 @@ func Check(input string) (Result, error) {
 			}
 		}
 	}
-	matchBrand(&res, host, owner)
+	if !matchBrand(&res, host, owner) && mixesScripts(host) {
+		_, res.FakeLetters = latinForm(host)
+		res.MixedScript = true
+	}
 	return res, nil
 }
 
@@ -230,4 +236,24 @@ func parse(input string) (*url.URL, error) {
 		return nil, ErrNotALink
 	}
 	return u, nil
+}
+
+// mixesScripts reports whether one label of host holds both a-z and a letter outside the
+// Latin alphabet. A label written wholly in one other alphabet (яндекс.рф) does not count.
+func mixesScripts(host string) bool {
+	for _, label := range strings.Split(host, ".") {
+		ascii, other := false, false
+		for _, r := range label {
+			switch {
+			case 'a' <= r && r <= 'z':
+				ascii = true
+			case unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r):
+				other = true
+			}
+		}
+		if ascii && other {
+			return true
+		}
+	}
+	return false
 }
