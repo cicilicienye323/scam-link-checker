@@ -19,6 +19,7 @@ type CheckResult = {
   shortLink?: string
   registeredAt?: string
   age?: "unknown"
+  looksLike?: string
   fakeLetters?: FakeLetter[]
 }
 
@@ -102,6 +103,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
   const brand = result.brand?.name ?? ""
   const official = result.brand?.officialDomains ?? []
   const apk = verdict !== "official" && isApk(result.link)
+  const fakes = result.fakeLetters ?? []
 
   return (
     <>
@@ -149,7 +151,12 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
       {verdict === "danger" && (
         <>
           <Section title="Yang kami temukan">
-            {reason === "official_prefix" ? (
+            {reason === "homograph" ? (
+              <p>
+                Alamat ini terlihat sama dengan <b>{result.looksLike}</b>, tapi {countWord(fakes.length)} hurufnya
+                berasal dari {alphabetWords(fakes)}. Bagi komputer, ini alamat lain milik orang lain.
+              </p>
+            ) : reason === "official_prefix" ? (
               <>
                 Alamat ini diawali <b>{official.find((d) => result.host.startsWith(d + ".")) ?? official[0]}</b>, tapi
                 pemilik sebenarnya adalah <b>{owner}</b>. Pemilik alamat dibaca dari bagian paling kanan sebelum garis
@@ -167,7 +174,9 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
           </Section>
           {apk && <ApkWarning />}
           <Section title="Kenapa berbahaya">
-            {reason === "lookalike"
+            {reason === "homograph"
+              ? "Penipu memakai huruf yang bentuknya sama supaya alamat palsu tidak bisa dibedakan dengan mata."
+              : reason === "lookalike"
               ? "Penipu membuat alamat yang beda satu huruf supaya tidak ketahuan saat dibaca sekilas."
               : "Penipu memasang nama merek di alamat palsu supaya terlihat resmi. Data yang Anda isi di sana langsung sampai ke penipu."}
           </Section>
@@ -175,7 +184,11 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
             <ol className="list-decimal space-y-1 pl-5">
               <li>Jangan isi apa pun di link ini.</li>
               <li>Jangan beri PIN atau kode OTP ke siapa pun.</li>
-              <li>Kalau ragu, hubungi {brand} lewat aplikasi atau situs resminya.</li>
+              <li>
+                {reason === "homograph"
+                  ? `Buka ${brand} dengan mengetik sendiri alamatnya atau lewat aplikasi resminya.`
+                  : `Kalau ragu, hubungi ${brand} lewat aplikasi atau situs resminya.`}
+              </li>
             </ol>
           </Section>
         </>
@@ -363,6 +376,18 @@ function scriptWords(fakes: FakeLetter[]): string {
   const names = unique(fakes.map((f) => scriptName[f.script]))
   if (names.includes("")) return "huruf dari alfabet lain"
   return `huruf ${joinWords(names)}`
+}
+
+// alphabetWords names where the fake letters come from: "alfabet Rusia", or "alfabet lain".
+function alphabetWords(fakes: FakeLetter[]): string {
+  const names = unique(fakes.map((f) => scriptName[f.script]))
+  if (names.includes("")) return "alfabet lain"
+  return `alfabet ${joinWords(names)}`
+}
+
+// countWord writes 1 as "satu" and larger counts as digits.
+function countWord(n: number): string {
+  return n === 1 ? "satu" : String(n)
 }
 
 // joinWords joins Indonesian style: "c", "c dan a", "c, a, dan o".
