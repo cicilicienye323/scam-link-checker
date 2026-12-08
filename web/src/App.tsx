@@ -11,6 +11,7 @@ type CheckResult = {
   keyword?: string
   shortLink?: string
   registeredAt?: string
+  age?: "unknown"
 }
 
 export default function App() {
@@ -217,6 +218,7 @@ const newAddressDays = 30
 
 // AgeLine says when the address was registered, as days ago for a new address.
 function AgeLine({ result }: { result: CheckResult }) {
+  if (result.age === "unknown") return <p className="mt-2">Kami tidak bisa mengecek kapan alamat ini didaftarkan.</p>
   if (!result.registeredAt) return null
   const at = new Date(result.registeredAt)
   if (result.verdict === "official") {
