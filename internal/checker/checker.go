@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/publicsuffix"
@@ -23,7 +24,8 @@ const (
 	VerdictDanger   = "danger"
 	VerdictUnknown  = "unknown"
 
-	ReasonNoMatch = "no_match"
+	ReasonOfficialDomain = "official_domain"
+	ReasonNoMatch        = "no_match"
 )
 
 // BrandInfo is the brand named in a result.
@@ -58,6 +60,12 @@ func Check(input string) (Result, error) {
 		return Result{}, ErrNotALink
 	}
 	res.Owner = owner
+	for _, b := range brands {
+		if slices.Contains(b.OfficialDomains, owner) {
+			res.Verdict, res.Reason, res.Brand = VerdictOfficial, ReasonOfficialDomain, b.info()
+			return res, nil
+		}
+	}
 	return res, nil
 }
 
