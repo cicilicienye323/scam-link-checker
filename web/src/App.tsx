@@ -3,7 +3,14 @@ import { useState, type ReactNode } from "react"
 // Mirrors internal/checker.Result. The server sends codes; the plain-language text lives here.
 type CheckResult = {
   verdict: "official" | "danger" | "unknown"
-  reason: "official_domain" | "official_prefix" | "brand_in_host" | "lookalike" | "no_match" | "untraceable"
+  reason:
+    | "official_domain"
+    | "official_prefix"
+    | "brand_in_host"
+    | "lookalike"
+    | "homograph"
+    | "no_match"
+    | "untraceable"
   link: string
   host: string
   owner: string
@@ -12,7 +19,11 @@ type CheckResult = {
   shortLink?: string
   registeredAt?: string
   age?: "unknown"
+  fakeLetters?: FakeLetter[]
 }
+
+// FakeLetter is a letter from another alphabet that looks like the Latin letter it copies.
+type FakeLetter = { letter: string; looksLike: string; script: "Cyrillic" | "Greek" | "Armenian" | "Other" }
 
 export default function App() {
   const [link, setLink] = useState("")
@@ -111,8 +122,14 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
               </>
             )}
             <div>
-              <LinkWithOwner link={result.link} owner={owner} />
+              <LinkWithOwner link={result.link} owner={owner} fakes={result.fakeLetters ?? []} />
             </div>
+            {result.fakeLetters?.length ? (
+              <small className="mt-1 block text-[13px]">
+                Huruf yang ditandai adalah {scriptWords(result.fakeLetters)}, bukan huruf{" "}
+                {joinWords(unique(result.fakeLetters.map((f) => f.looksLike)))} biasa.
+              </small>
+            ) : null}
           </>
         )}
       </div>
@@ -217,6 +234,7 @@ function title({ verdict, reason, brand }: CheckResult): string {
   if (reason === "untraceable") return "Kami tidak bisa melihat ke mana link pendek ini mengarah"
   if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
   if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
+  if (reason === "homograph") return `Alamat ini meniru ${name} dengan huruf dari alfabet lain`
   return `Ini bukan link resmi ${name}`
 }
 
@@ -299,17 +317,62 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-// LinkWithOwner prints the link with the owner part in bold, as in the mockup.
-function LinkWithOwner({ link, owner }: { link: string; owner: string }) {
+// LinkWithOwner prints the link with the owner part in bold and fake letters in the host marked.
+function LinkWithOwner({ link, owner, fakes }: { link: string; owner: string; fakes: FakeLetter[] }) {
   const i = link.indexOf(owner)
   if (i < 0) return <>{link}</>
+  const marked = new Set(fakes.map((f) => f.letter))
   return (
     <>
-      {link.slice(0, i)}
-      <b className="text-foreground">{owner}</b>
+      <MarkFakes text={link.slice(0, i)} marked={marked} />
+      <b className="text-foreground">
+        <MarkFakes text={owner} marked={marked} />
+      </b>
       {link.slice(i + owner.length)}
     </>
   )
+}
+
+// MarkFakes wraps each fake letter of text in a red mark.
+function MarkFakes({ text, marked }: { text: string; marked: Set<string> }) {
+  if (marked.size === 0) return <>{text}</>
+  return (
+    <>
+      {Array.from(text).map((ch, i) =>
+        marked.has(ch) ? (
+          <mark key={i} className="border-b-2 border-destructive bg-danger-bg px-0.5 text-destructive">
+            {ch}
+          </mark>
+        ) : (
+          ch
+        ),
+      )}
+    </>
+  )
+}
+
+const scriptName: Record<FakeLetter["script"], string> = {
+  Cyrillic: "Rusia",
+  Greek: "Yunani",
+  Armenian: "Armenia",
+  Other: "",
+}
+
+// scriptWords names the alphabets of the fake letters: "huruf Rusia", or "huruf dari alfabet lain".
+function scriptWords(fakes: FakeLetter[]): string {
+  const names = unique(fakes.map((f) => scriptName[f.script]))
+  if (names.includes("")) return "huruf dari alfabet lain"
+  return `huruf ${joinWords(names)}`
+}
+
+// joinWords joins Indonesian style: "c", "c dan a", "c, a, dan o".
+function joinWords(words: string[]): string {
+  if (words.length <= 2) return words.join(" dan ")
+  return `${words.slice(0, -1).join(", ")}, dan ${words[words.length - 1]}`
+}
+
+function unique(list: string[]): string[] {
+  return Array.from(new Set(list))
 }
 
 function Domains({ list }: { list: string[] }) {
