@@ -2,6 +2,7 @@ package unshort
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
@@ -30,6 +31,8 @@ type Options struct {
 	Addr func(addr string) string
 	// AllowPrivate turns the address guard off.
 	AllowPrivate bool
+	// TLS, when set, replaces the TLS settings, so a test shortener's certificate is trusted.
+	TLS *tls.Config
 }
 
 // Tracer asks listed shorteners where a link leads, reading headers only.
@@ -51,6 +54,7 @@ func New(o Options) *Tracer {
 			}
 			return dialer.DialContext(ctx, network, addr)
 		},
+		TLSClientConfig:        o.TLS,
 		DisableKeepAlives:      true,
 		MaxResponseHeaderBytes: 16 << 10,
 	}
@@ -84,7 +88,10 @@ func (t *Tracer) Trace(ctx context.Context, link string) (string, error) {
 		if u.Port() != "" {
 			return "", ErrUntraceable
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodHead, u.String(), nil)
+		// Shorteners are always asked over https, so nobody on the path can rewrite the answer.
+		ask := *u
+		ask.Scheme = "https"
+		req, err := http.NewRequestWithContext(ctx, http.MethodHead, ask.String(), nil)
 		if err != nil {
 			return "", ErrUntraceable
 		}

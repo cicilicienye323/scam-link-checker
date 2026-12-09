@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"encoding/json"
 	"io/fs"
@@ -30,6 +31,8 @@ var (
 	shortenerAddr func(addr string) string
 	// blockPrivateIPs refuses connections to loopback, private and link-local addresses.
 	blockPrivateIPs = true
+	// shortenerTLS, when set, replaces the TLS settings used with shorteners.
+	shortenerTLS *tls.Config
 	// rdapBase, when set, replaces the RDAP server URL for a top-level domain; "" means none.
 	rdapBase func(tld string) string
 )
@@ -80,7 +83,7 @@ func traceShort(ctx context.Context, short checker.Result) checker.Result {
 	default:
 		return untraceable
 	}
-	tracer := unshort.New(unshort.Options{Addr: shortenerAddr, AllowPrivate: !blockPrivateIPs})
+	tracer := unshort.New(unshort.Options{Addr: shortenerAddr, AllowPrivate: !blockPrivateIPs, TLS: shortenerTLS})
 	target, err := tracer.Trace(ctx, short.Link)
 	if err != nil {
 		return untraceable
