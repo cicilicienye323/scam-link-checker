@@ -13,7 +13,7 @@ Status: project skeleton only. No checks are implemented yet.
 
 ## Run locally
 
-Requirements: Go 1.26.5 or newer, Node 24 or newer.
+Requirements: Go 1.26.12 or newer, Node 24 or newer.
 
 ```
 cd web && npm install && npm run build && cd ..

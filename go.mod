@@ -1,6 +1,6 @@
 module github.com/cicilicienye323/scam-link-checker
 
-go 1.26.5
+go 1.26.12
 
 require (
 	golang.org/x/net v0.63.0
