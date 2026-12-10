@@ -95,7 +95,12 @@ func otherAddress(rawQuery, owner string) string {
 		if err != nil {
 			continue
 		}
-		host := strings.ToLower(u.Hostname())
+		// The same rules browsers use, as in parse: a host they would refuse, like one holding a
+		// text-direction mark, is skipped rather than shown.
+		host, err := browserIDNA.ToUnicode(strings.ToLower(u.Hostname()))
+		if err != nil {
+			continue
+		}
 		if o, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil && o != owner {
 			return host
 		}
