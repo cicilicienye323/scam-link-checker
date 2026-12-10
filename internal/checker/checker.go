@@ -181,19 +181,73 @@ func oneEditApart(a, b string) bool {
 	return false
 }
 
-// brandInHost finds a brand keyword anywhere in the host, glued words included.
+// brandInHost finds a brand keyword in the host that stands on its own (between dots, "-", "_" or
+// digits) or is glued only to common scam words: klikbcabisnis counts, danamon (dana+mon) does not.
 // When several brands match, the longest keyword wins.
 func brandInHost(host string) (brand, string, bool) {
+	words := strings.FieldsFunc(host, func(r rune) bool {
+		return r == '.' || r == '-' || r == '_' || (r >= '0' && r <= '9')
+	})
 	var best brand
 	keyword := ""
 	for _, b := range brands {
 		for _, k := range b.Keywords {
-			if len(k) > len(keyword) && strings.Contains(host, k) {
-				best, keyword = b, k
+			if len(k) <= len(keyword) {
+				continue
+			}
+			for _, w := range words {
+				if gluedToScamWords(w, k) {
+					best, keyword = b, k
+					break
+				}
 			}
 		}
 	}
 	return best, keyword, keyword != ""
+}
+
+// gluedToScamWords reports whether w is k with only scamWords, or nothing, before and after it.
+func gluedToScamWords(w, k string) bool {
+	for i := strings.Index(w, k); i >= 0; {
+		if splitsIntoScamWords(w[:i]) && splitsIntoScamWords(w[i+len(k):]) {
+			return true
+		}
+		next := strings.Index(w[i+1:], k)
+		if next < 0 {
+			break
+		}
+		i += 1 + next
+	}
+	return false
+}
+
+// splitsIntoScamWords reports whether s is empty or a run of scamWords, such as "klik" or "myonline".
+func splitsIntoScamWords(s string) bool {
+	ok := make([]bool, len(s)+1) // ok[i]: s[:i] splits into scam words
+	ok[0] = true
+	for i := 1; i <= len(s); i++ {
+		for _, sw := range scamWords {
+			if j := i - len(sw); j >= 0 && ok[j] && s[j:i] == sw {
+				ok[i] = true
+				break
+			}
+		}
+	}
+	return ok[len(s)]
+}
+
+// scamWords are words fake addresses glue to a brand name. No single letters: they would let
+// ordinary words through (abcam = a+bca+m).
+// limit: a fake that glues the brand to a word missing here (danacepat) is not caught by this rule;
+// add the word when such fakes are reported.
+var scamWords = []string{
+	"klik", "my", "cs", "care", "help", "call", "center", "official", "resmi", "login", "masuk",
+	"secure", "aman", "verify", "verifikasi", "update", "akun", "account", "online", "mobile",
+	"bisnis", "business", "bank", "promo", "hadiah", "undian", "bonus", "cashback", "poin", "point",
+	"reward", "info", "id", "indonesia", "web", "app", "apps", "pay", "payment", "bayar", "tarif",
+	"transfer", "kredit", "pinjaman", "loan", "layanan", "service", "support", "konfirmasi",
+	"aktivasi", "blokir", "pengaduan", "kurir", "paket", "resi", "tracking", "cek", "gratis",
+	"diskon", "voucher", "shop", "store", "express",
 }
 
 // browserIDNA is idna.Lookup without the two rules browsers skip (WHATWG URL "domain to
