@@ -11,6 +11,7 @@ type CheckResult = {
     | "homograph"
     | "no_match"
     | "untraceable"
+    | "reported"
   link: string
   host: string
   owner: string
@@ -22,6 +23,8 @@ type CheckResult = {
   looksLike?: string
   fakeLetters?: FakeLetter[]
   mixedScript?: boolean
+  threatType?: string
+  blocklist?: "unavailable"
 }
 
 // FakeLetter is a letter from another alphabet that looks like the Latin letter it copies.
@@ -144,6 +147,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
           </>
         )}
       </div>
+      {result.blocklist === "unavailable" && <p className="mb-4 text-sm">Daftar link jahat tidak bisa dicek saat ini.</p>}
 
       {verdict === "official" && (
         <>
@@ -157,7 +161,31 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         </>
       )}
 
-      {verdict === "danger" && (
+      {reason === "reported" && (
+        <>
+          {/* Google's Safe Browsing terms require the attribution and the not-guaranteed notice. */}
+          <Section title="Yang kami temukan">
+            <p>
+              Peringatan dari Google (
+              <a href="https://developers.google.com/safe-browsing/v4/advisory" className="underline">
+                Advisory provided by Google
+              </a>
+              )
+            </p>
+            <p>Data ini tidak dijamin lengkap atau bebas salah.</p>
+            <AgeLine result={result} />
+          </Section>
+          {apk && <ApkWarning />}
+          <Section title="Yang harus Anda lakukan">
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Jangan isi apa pun di link ini.</li>
+              <li>Jangan beri PIN atau kode OTP ke siapa pun.</li>
+            </ol>
+          </Section>
+        </>
+      )}
+
+      {verdict === "danger" && reason !== "reported" && (
         <>
           <Section title="Yang kami temukan">
             {reason === "homograph" ? (
@@ -261,6 +289,7 @@ function title({ verdict, reason, brand }: CheckResult): string {
   const name = brand?.name ?? ""
   if (verdict === "official") return `Ini alamat resmi ${name}`
   if (reason === "untraceable") return "Kami tidak bisa melihat ke mana link pendek ini mengarah"
+  if (reason === "reported") return "Link ini diduga situs penipuan atau berbahaya"
   if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
   if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
   if (reason === "homograph") return `Alamat ini meniru ${name} dengan huruf dari alfabet lain`
