@@ -27,6 +27,8 @@ type CheckResult = {
   blocklist?: "unavailable"
   freeHosting?: string
   riskyTld?: string
+  pathBrand?: string
+  otherAddress?: string
 }
 
 // FakeLetter is a letter from another alphabet that looks like the Latin letter it copies.
@@ -155,6 +157,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         <>
           <Section title="Yang kami temukan">
             Alamat <b>{owner}</b> ada di daftar alamat resmi {brand} yang kami simpan.
+            <OtherAddressLine result={result} />
             <AgeLine result={result} />
           </Section>
           <Section title="Yang harus Anda lakukan">
@@ -255,6 +258,12 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
             {result.riskyTld && (
               <p className="mt-2">Akhiran .{result.riskyTld} termasuk yang paling sering dipakai situs phishing.</p>
             )}
+            {result.pathBrand && (
+              <p className="mt-2">
+                Bagian setelah nama situs menyebut {result.pathBrand}, padahal situs ini bukan milik {result.pathBrand}.
+              </p>
+            )}
+            <OtherAddressLine result={result} />
             <AgeLine result={result} />
           </Section>
           {result.mixedScript && (
@@ -299,6 +308,7 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
 function title(result: CheckResult): string {
   const { verdict, reason, brand } = result
   const name = brand?.name ?? ""
+  if (verdict === "official" && result.otherAddress) return `Ini alamat resmi ${name}, tapi membawa alamat lain`
   if (verdict === "official") return `Ini alamat resmi ${name}`
   if (reason === "untraceable") return "Kami tidak bisa melihat ke mana link pendek ini mengarah"
   if (reason === "reported") return "Link ini diduga situs penipuan atau berbahaya"
@@ -309,10 +319,21 @@ function title(result: CheckResult): string {
   return `Ini bukan link resmi ${name}`
 }
 
-// hasWarningSign reports a general sign: free hosting, a TLD most used for phishing, or a new address.
+// hasWarningSign reports a general sign: free hosting, a risky TLD, a brand in the path, another address, or a new address.
 function hasWarningSign(r: CheckResult): boolean {
   const isNew = r.registeredAt !== undefined && ageInDays(new Date(r.registeredAt)) < newAddressDays
-  return Boolean(r.freeHosting || r.riskyTld) || isNew
+  return Boolean(r.freeHosting || r.riskyTld || r.pathBrand || r.otherAddress) || isNew
+}
+
+// OtherAddressLine names another address carried in the link's query.
+function OtherAddressLine({ result }: { result: CheckResult }) {
+  if (!result.otherAddress) return null
+  return (
+    <p className="mt-2">
+      Link ini membawa alamat lain, <b>{result.otherAddress}</b>. Situs bisa mengalihkan Anda ke sana, jadi periksa
+      alamat di browser setelah halaman terbuka.
+    </p>
+  )
 }
 
 // newAddressDays is the age below which an address counts as new.
