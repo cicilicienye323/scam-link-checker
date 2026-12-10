@@ -4,14 +4,31 @@ package safebrowsing
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
 	"time"
 
 	"golang.org/x/net/idna"
+	"google.golang.org/protobuf/encoding/protowire"
 )
+
+const (
+	defaultBase = "https://safebrowsing.googleapis.com"
+	// lookupTimeout caps one question to Google, connection included.
+	lookupTimeout = 3 * time.Second
+	// maxBody caps the answer read; an answer for 30 prefixes is a few KB.
+	maxBody = 64 << 10
+)
+
+// ErrUnavailable means Google gave no usable answer, for any reason.
+var ErrUnavailable = errors.New("safebrowsing: no answer from Google")
 
 // Options configure a Client. Base and Now exist for tests; production sets only Key.
 type Options struct {
@@ -24,11 +41,27 @@ type Options struct {
 }
 
 // Client looks links up and remembers Google's answers for as long as Google allows.
-type Client struct{}
+type Client struct {
+	key  string
+	base string
+	now  func() time.Time
+	http *http.Client
+}
 
 // New returns a Client, or nil when no key is given.
 func New(o Options) *Client {
-	return nil
+	if o.Key == "" {
+		return nil
+	}
+	base := strings.TrimRight(o.Base, "/")
+	if base == "" {
+		base = defaultBase
+	}
+	now := o.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &Client{key: o.Key, base: base, now: now, http: &http.Client{Timeout: lookupTimeout}}
 }
 
 // Expressions returns the host-suffix and path-prefix expressions Google hashes for a link,
@@ -163,5 +196,185 @@ func escape(s string) string {
 
 // Lookup returns the threat type Google lists the link under, or "" when it is not listed.
 func (c *Client) Lookup(ctx context.Context, link string) (string, error) {
+	var hashes [][32]byte
+	for _, e := range Expressions(link) {
+		hashes = append(hashes, sha256.Sum256([]byte(e)))
+	}
+	if len(hashes) == 0 {
+		return "", nil
+	}
+	listed, _, err := c.search(ctx, hashes)
+	if err != nil {
+		return "", err
+	}
+	for _, h := range hashes {
+		if t := listed[h]; t != "" {
+			return t, nil
+		}
+	}
 	return "", nil
+}
+
+// search sends the 4-byte prefixes of hashes to hashes:search and returns the listed full hashes
+// with their threat type, and how long the answer may be kept.
+func (c *Client) search(ctx context.Context, hashes [][32]byte) (map[[32]byte]string, time.Duration, error) {
+	q := url.Values{"key": {c.key}}
+	seen := map[[4]byte]bool{}
+	for _, h := range hashes {
+		p := [4]byte(h[:4])
+		if !seen[p] {
+			seen[p] = true
+			q.Add("hashPrefixes", base64.StdEncoding.EncodeToString(p[:]))
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/v5/hashes:search?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, ErrUnavailable
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, 0, ErrUnavailable // the error text holds the URL, and the URL holds the key
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, 0, ErrUnavailable
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return nil, 0, ErrUnavailable
+	}
+	return parseSearchHashes(body)
+}
+
+// Threat types by wire number, from google/security/safebrowsing/v5/safebrowsing.proto.
+var threatTypes = map[uint64]string{
+	1: "MALWARE",
+	2: "SOCIAL_ENGINEERING",
+	3: "UNWANTED_SOFTWARE",
+	4: "POTENTIALLY_HARMFUL_APPLICATION",
+}
+
+// parseSearchHashes reads a SearchHashesResponse: full_hashes = 1, cache_duration = 2.
+func parseSearchHashes(b []byte) (map[[32]byte]string, time.Duration, error) {
+	listed := map[[32]byte]string{}
+	var keep time.Duration
+	err := eachField(b, func(num protowire.Number, typ protowire.Type, v []byte, _ uint64) error {
+		switch {
+		case num == 1 && typ == protowire.BytesType:
+			h, threat, err := parseFullHash(v)
+			if err != nil {
+				return err
+			}
+			if threat != "" {
+				listed[h] = threat
+			}
+		case num == 2 && typ == protowire.BytesType:
+			d, err := parseDuration(v)
+			if err != nil {
+				return err
+			}
+			keep = d
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, 0, ErrUnavailable
+	}
+	return listed, keep, nil
+}
+
+// parseFullHash reads a FullHash: full_hash = 1, full_hash_details = 2.
+// The threat is the first detail that may be enforced, or "" when none may.
+func parseFullHash(b []byte) ([32]byte, string, error) {
+	var h [32]byte
+	threat, haveHash := "", false
+	err := eachField(b, func(num protowire.Number, typ protowire.Type, v []byte, _ uint64) error {
+		switch {
+		case num == 1 && typ == protowire.BytesType && len(v) == len(h):
+			copy(h[:], v)
+			haveHash = true
+		case num == 2 && typ == protowire.BytesType && threat == "":
+			t, err := parseDetail(v)
+			if err != nil {
+				return err
+			}
+			threat = t
+		}
+		return nil
+	})
+	if !haveHash {
+		threat = ""
+	}
+	return h, threat, err
+}
+
+// parseDetail reads a FullHashDetail: threat_type = 1, attributes = 2. Google's rules: an unknown or
+// unspecified threat type is disregarded, CANARY must not be enforced and FRAME_ONLY only on frames,
+// so any attribute at all leaves the detail unused.
+func parseDetail(b []byte) (string, error) {
+	threat, attributes := "", false
+	err := eachField(b, func(num protowire.Number, typ protowire.Type, _ []byte, n uint64) error {
+		switch {
+		case num == 1 && typ == protowire.VarintType:
+			threat = threatTypes[n]
+		case num == 2:
+			attributes = true
+		}
+		return nil
+	})
+	if attributes {
+		threat = ""
+	}
+	return threat, err
+}
+
+// parseDuration reads a google.protobuf.Duration: seconds = 1, nanos = 2.
+func parseDuration(b []byte) (time.Duration, error) {
+	var d time.Duration
+	err := eachField(b, func(num protowire.Number, typ protowire.Type, _ []byte, n uint64) error {
+		if typ != protowire.VarintType {
+			return nil
+		}
+		switch num {
+		case 1:
+			d += time.Duration(n) * time.Second
+		case 2:
+			d += time.Duration(n)
+		}
+		return nil
+	})
+	return d, err
+}
+
+var errMalformed = errors.New("safebrowsing: malformed answer")
+
+// eachField walks the fields of one protobuf message. Length-delimited values come as v,
+// varints as n; other fields are skipped.
+func eachField(b []byte, f func(num protowire.Number, typ protowire.Type, v []byte, n uint64) error) error {
+	for len(b) > 0 {
+		num, typ, tagLen := protowire.ConsumeTag(b)
+		if tagLen < 0 {
+			return errMalformed
+		}
+		b = b[tagLen:]
+		var v []byte
+		var n uint64
+		var size int
+		switch typ {
+		case protowire.BytesType:
+			v, size = protowire.ConsumeBytes(b)
+		case protowire.VarintType:
+			n, size = protowire.ConsumeVarint(b)
+		default:
+			size = protowire.ConsumeFieldValue(num, typ, b)
+		}
+		if size < 0 {
+			return errMalformed
+		}
+		b = b[size:]
+		if err := f(num, typ, v, n); err != nil {
+			return err
+		}
+	}
+	return nil
 }

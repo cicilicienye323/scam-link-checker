@@ -4,6 +4,7 @@ go 1.26.12
 
 require (
 	golang.org/x/net v0.63.0
+	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.64.0
 )
 
