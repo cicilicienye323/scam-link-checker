@@ -1,61 +1,66 @@
 @import "tailwindcss";
 
-/* Neutral shadcn/ui tokens, kept as the brand palette. Result label tokens are the source of truth in design-system.md. */
+/* Warm palette A (SLC-23). Source of truth: design-system.md. Primary, safe, warn and muted are a shade
+   darker than the try-out page so small text and white button text pass WCAG AA (4.5:1). */
 @custom-variant dark (&:is(.dark *));
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --primary-soft: #f5f5f5;
-  --danger-bg: #fef2f2;
-  --safe: #15803d;
-  --safe-bg: #f0fdf4;
-  --unknown: #525252;
-  --unknown-bg: #f5f5f5;
+  --background: #fff8f1;
+  --foreground: #3b2a20;
+  --card: #ffffff;
+  --card-foreground: #3b2a20;
+  --popover: #ffffff;
+  --popover-foreground: #3b2a20;
+  --primary: #b84f33;
+  --primary-foreground: #ffffff;
+  --secondary: #fcebdd;
+  --secondary-foreground: #3b2a20;
+  --muted: #fcebdd;
+  --muted-foreground: #7a6252;
+  --accent: #fcebdd;
+  --accent-foreground: #3b2a20;
+  --destructive: #c8453b;
+  --border: #f0dccb;
+  --input: #f0dccb;
+  --ring: #b84f33;
+  --surface: #ffffff;
+  --safe: #2f7a4d;
+  --safe-bg: #e6f4ea;
+  --warn: #96600f;
+  --warn-bg: #fff1d6;
+  --danger-bg: #fde7e4;
+  --neutral: #7a6a5e;
+  --neutral-bg: #f3ece6;
 }
 
 .dark {
-  --primary-soft: #171717;
-  --danger-bg: #450a0a;
-  --safe: #4ade80;
-  --safe-bg: #052e16;
-  --unknown: #d4d4d4;
-  --unknown-bg: #262626;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #2a211c;
+  --foreground: #f7ede4;
+  --card: #352a23;
+  --card-foreground: #f7ede4;
+  --popover: #352a23;
+  --popover-foreground: #f7ede4;
+  --primary: #f2a285;
+  --primary-foreground: #2a211c;
+  --secondary: #352a23;
+  --secondary-foreground: #f7ede4;
+  --muted: #352a23;
+  --muted-foreground: #c2ae9f;
+  --accent: #352a23;
+  --accent-foreground: #f7ede4;
+  --destructive: #f28b82;
+  --border: #4a3b31;
+  --input: #4a3b31;
+  --ring: #f2a285;
+  --surface: #352a23;
+  --safe: #7bd39a;
+  --safe-bg: #1e3a2a;
+  --warn: #f2c46b;
+  --warn-bg: #43361c;
+  --danger-bg: #4a2723;
+  --neutral: #c2ae9f;
+  --neutral-bg: #4a3b31;
 }
 
 @theme inline {
@@ -81,12 +86,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-primary-soft: var(--primary-soft);
-  --color-danger-bg: var(--danger-bg);
+  --color-surface: var(--surface);
   --color-safe: var(--safe);
   --color-safe-bg: var(--safe-bg);
-  --color-unknown: var(--unknown);
-  --color-unknown-bg: var(--unknown-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger-bg: var(--danger-bg);
 }
 
 @layer base {
