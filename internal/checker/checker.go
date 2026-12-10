@@ -224,7 +224,9 @@ func parse(input string) (*url.URL, error) {
 	if s == "" || len(s) > MaxLinkLength {
 		return nil, ErrNotALink
 	}
-	if !strings.Contains(s, "://") {
+	// A scheme only counts at the start: "://" after a "/", "?" or "#" belongs to the path,
+	// query or fragment, as in bca.co.id/login?next=https://evil.com.
+	if i := strings.Index(s, "://"); i < 0 || strings.ContainsAny(s[:i], "/?#") {
 		s = "https://" + s
 	}
 	u, err := url.Parse(s)
