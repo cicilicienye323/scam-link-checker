@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/idna"
@@ -25,6 +26,11 @@ const (
 	lookupTimeout = 3 * time.Second
 	// maxBody caps the answer read; an answer for 30 prefixes is a few KB.
 	maxBody = 64 << 10
+	// maxListedAge: Google's terms allow a warning only on data received within the past 30 minutes.
+	maxListedAge = 30 * time.Minute
+	// limit: the cache keeps at most maxEntries expression hashes (about 1 MB). Raise it if the
+	// Google quota runs out because the same links are asked again too often.
+	maxEntries = 10000
 )
 
 // ErrUnavailable means Google gave no usable answer, for any reason.
@@ -46,6 +52,15 @@ type Client struct {
 	base string
 	now  func() time.Time
 	http *http.Client
+
+	mu    sync.Mutex
+	cache map[[32]byte]entry
+}
+
+// entry is Google's answer for one expression hash: its threat type, or "" when not listed.
+type entry struct {
+	threat  string
+	expires time.Time
 }
 
 // New returns a Client, or nil when no key is given.
@@ -61,7 +76,7 @@ func New(o Options) *Client {
 	if now == nil {
 		now = time.Now
 	}
-	return &Client{key: o.Key, base: base, now: now, http: &http.Client{Timeout: lookupTimeout}}
+	return &Client{key: o.Key, base: base, now: now, http: &http.Client{Timeout: lookupTimeout}, cache: map[[32]byte]entry{}}
 }
 
 // Expressions returns the host-suffix and path-prefix expressions Google hashes for a link,
@@ -200,19 +215,71 @@ func (c *Client) Lookup(ctx context.Context, link string) (string, error) {
 	for _, e := range Expressions(link) {
 		hashes = append(hashes, sha256.Sum256([]byte(e)))
 	}
-	if len(hashes) == 0 {
-		return "", nil
+	now := c.now()
+	threat, missing := c.cached(hashes, now)
+	if threat != "" || len(missing) == 0 {
+		return threat, nil
 	}
-	listed, _, err := c.search(ctx, hashes)
+	listed, keep, err := c.search(ctx, missing)
 	if err != nil {
 		return "", err
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.makeRoom(len(missing), now)
+	for _, h := range missing {
+		t := listed[h]
+		expires := now.Add(keep)
+		if t != "" {
+			expires = now.Add(min(keep, maxListedAge))
+			if threat == "" {
+				threat = t
+			}
+		}
+		c.cache[h] = entry{threat: t, expires: expires}
+	}
+	return threat, nil
+}
+
+// cached returns a listed threat found in the cache, and the hashes whose answer is missing or expired.
+func (c *Client) cached(hashes [][32]byte, now time.Time) (string, [][32]byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var missing [][32]byte
 	for _, h := range hashes {
-		if t := listed[h]; t != "" {
-			return t, nil
+		e, ok := c.cache[h]
+		if !ok || !now.Before(e.expires) {
+			delete(c.cache, h)
+			missing = append(missing, h)
+			continue
+		}
+		if e.threat != "" {
+			return e.threat, nil
 		}
 	}
-	return "", nil
+	return "", missing
+}
+
+// makeRoom frees space for n entries: expired ones first, then those closest to expiry.
+func (c *Client) makeRoom(n int, now time.Time) {
+	if len(c.cache)+n <= maxEntries {
+		return
+	}
+	for h, e := range c.cache {
+		if !now.Before(e.expires) {
+			delete(c.cache, h)
+		}
+	}
+	for len(c.cache)+n > maxEntries {
+		var oldest [32]byte
+		first := true
+		for h, e := range c.cache {
+			if first || e.expires.Before(c.cache[oldest].expires) {
+				oldest, first = h, false
+			}
+		}
+		delete(c.cache, oldest)
+	}
 }
 
 // search sends the 4-byte prefixes of hashes to hashes:search and returns the listed full hashes
