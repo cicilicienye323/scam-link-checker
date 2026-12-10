@@ -75,6 +75,10 @@ type Result struct {
 	FreeHosting string `json:"freeHosting,omitempty"`
 	// RiskyTLD is the host's TLD when it is among those most used for phishing (top), set when no brand matched.
 	RiskyTLD string `json:"riskyTld,omitempty"`
+	// PathBrand is the brand named in a short part of the path, set when no brand matched the host.
+	PathBrand string `json:"pathBrand,omitempty"`
+	// OtherAddress is the host of another owner carried in a query value (next=https://evil.com).
+	OtherAddress string `json:"otherAddress,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
@@ -93,6 +97,7 @@ func Check(input string) (Result, error) {
 		return Result{}, ErrNotALink
 	}
 	res.Owner = owner
+	res.OtherAddress = otherAddress(u.RawQuery, owner)
 	if latin, fakes := latinForm(host); len(fakes) > 0 {
 		if latinOwner, err := publicsuffix.EffectiveTLDPlusOne(latin); err == nil {
 			var probe Result
@@ -111,6 +116,7 @@ func Check(input string) (Result, error) {
 		res.MixedScript = true
 	}
 	res.FreeHosting, res.RiskyTLD = generalSigns(host)
+	res.PathBrand = pathBrand(u.Path)
 	return res, nil
 }
 

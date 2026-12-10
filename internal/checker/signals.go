@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 
@@ -53,4 +54,51 @@ func generalSigns(host string) (freeHosting, riskyTLD string) {
 		riskyTLD = tld
 	}
 	return freeHosting, riskyTLD
+}
+
+// maxPathWords is the most words a path part may hold for a brand in it to count: phishing kits
+// use short parts (/bca/login, /kbcabisnis), news slugs that mention a brand are longer.
+const maxPathWords = 3
+
+// pathBrand returns the name of the brand whose keyword sits inside a word of a short path part.
+func pathBrand(path string) string {
+	for _, part := range strings.Split(strings.ToLower(path), "/") {
+		words := strings.FieldsFunc(part, func(r rune) bool { return r < 'a' || r > 'z' })
+		if len(words) == 0 || len(words) > maxPathWords {
+			continue
+		}
+		for _, b := range brands {
+			for _, k := range b.Keywords {
+				for _, w := range words {
+					if strings.Contains(w, k) {
+						return b.Name
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// otherAddress returns the host of the first query value that is an http(s) address of another owner.
+func otherAddress(rawQuery, owner string) string {
+	for _, pair := range strings.Split(rawQuery, "&") {
+		_, value, _ := strings.Cut(pair, "=")
+		v, err := url.QueryUnescape(value)
+		if err != nil {
+			continue
+		}
+		if lower := strings.ToLower(v); !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+			continue
+		}
+		u, err := url.Parse(v)
+		if err != nil {
+			continue
+		}
+		host := strings.ToLower(u.Hostname())
+		if o, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil && o != owner {
+			return host
+		}
+	}
+	return ""
 }
