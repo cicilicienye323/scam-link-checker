@@ -3,6 +3,7 @@
 package safebrowsing
 
 import (
+	"container/heap"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -34,6 +35,11 @@ const (
 	// limit: the cache keeps at most maxEntries expression hashes (about 1 MB). Raise it if the
 	// Google quota runs out because the same links are asked again too often.
 	maxEntries = 10000
+	// limit: Google is asked at most callsPerMinute times in any running minute, all visitors
+	// together: 10,000 requests a day (project quota, 2026-12-10) / 1,440 minutes. Raise it with the quota.
+	callsPerMinute = 6
+	// failurePause: after Google fails to answer, nobody asks it again for this long.
+	failurePause = 60 * time.Second
 )
 
 // ErrUnavailable means Google gave no usable answer, for any reason.
@@ -58,6 +64,12 @@ type Client struct {
 
 	mu    sync.Mutex
 	cache map[[32]byte]entry
+	// expiring orders cache entries by expiry so eviction pops the soonest; it may hold stale items.
+	expiring expiryHeap
+	// calls holds when Google was last asked, at most callsPerMinute times.
+	calls []time.Time
+	// pausedUntil is set after a failed answer; Google is not asked before it.
+	pausedUntil time.Time
 }
 
 // entry is Google's answer for one expression hash: its threat type, or "" when not listed.
@@ -223,8 +235,16 @@ func (c *Client) Lookup(ctx context.Context, link string) (string, error) {
 	if threat != "" || len(missing) == 0 {
 		return threat, nil
 	}
+	if !c.mayAsk(now) {
+		return "", ErrUnavailable
+	}
 	listed, keep, err := c.search(ctx, missing)
 	if err != nil {
+		if ctx.Err() == nil { // a visitor leaving is not Google failing
+			c.mu.Lock()
+			c.pausedUntil = now.Add(failurePause)
+			c.mu.Unlock()
+		}
 		return "", err
 	}
 	c.mu.Lock()
@@ -240,8 +260,30 @@ func (c *Client) Lookup(ctx context.Context, link string) (string, error) {
 			}
 		}
 		c.cache[h] = entry{threat: t, expires: expires}
+		heap.Push(&c.expiring, expiring{hash: h, expires: expires})
 	}
 	return threat, nil
+}
+
+// mayAsk reports whether Google may be asked now, and if so counts the call.
+func (c *Client) mayAsk(now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if now.Before(c.pausedUntil) {
+		return false
+	}
+	recent := c.calls[:0]
+	for _, t := range c.calls {
+		if now.Sub(t) < time.Minute {
+			recent = append(recent, t)
+		}
+	}
+	c.calls = recent
+	if len(c.calls) >= callsPerMinute {
+		return false
+	}
+	c.calls = append(c.calls, now)
+	return true
 }
 
 // cached returns a listed threat found in the cache, and the hashes whose answer is missing or expired.
@@ -263,26 +305,45 @@ func (c *Client) cached(hashes [][32]byte, now time.Time) (string, [][32]byte) {
 	return "", missing
 }
 
-// makeRoom frees space for n entries: expired ones first, then those closest to expiry.
+// makeRoom frees space for n entries, closest to expiry first, so expired ones go before live ones.
 func (c *Client) makeRoom(n int, now time.Time) {
-	if len(c.cache)+n <= maxEntries {
-		return
+	if len(c.expiring) > 2*maxEntries {
+		c.rebuildExpiring() // stale items pile up as entries expire or are replaced
 	}
+	for len(c.cache)+n > maxEntries && len(c.expiring) > 0 {
+		e := heap.Pop(&c.expiring).(expiring)
+		if have, ok := c.cache[e.hash]; ok && have.expires.Equal(e.expires) {
+			delete(c.cache, e.hash)
+		}
+	}
+}
+
+func (c *Client) rebuildExpiring() {
+	c.expiring = c.expiring[:0]
 	for h, e := range c.cache {
-		if !now.Before(e.expires) {
-			delete(c.cache, h)
-		}
+		c.expiring = append(c.expiring, expiring{hash: h, expires: e.expires})
 	}
-	for len(c.cache)+n > maxEntries {
-		var oldest [32]byte
-		first := true
-		for h, e := range c.cache {
-			if first || e.expires.Before(c.cache[oldest].expires) {
-				oldest, first = h, false
-			}
-		}
-		delete(c.cache, oldest)
-	}
+	heap.Init(&c.expiring)
+}
+
+// expiring is one cache entry's place in the expiry order.
+type expiring struct {
+	hash    [32]byte
+	expires time.Time
+}
+
+// expiryHeap is a min-heap by expiry, for container/heap.
+type expiryHeap []expiring
+
+func (h expiryHeap) Len() int           { return len(h) }
+func (h expiryHeap) Less(i, j int) bool { return h[i].expires.Before(h[j].expires) }
+func (h expiryHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *expiryHeap) Push(x any)        { *h = append(*h, x.(expiring)) }
+func (h *expiryHeap) Pop() any {
+	old := *h
+	e := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return e
 }
 
 // search sends the 4-byte prefixes of hashes to hashes:search and returns the listed full hashes
