@@ -16,6 +16,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/cicilicienye323/scam-link-checker/internal/safebrowsing"
 	"github.com/cicilicienye323/scam-link-checker/internal/server"
 	"github.com/cicilicienye323/scam-link-checker/web"
 )
@@ -38,7 +39,9 @@ func main() {
 		log.Fatalf("load web ui: %v", err)
 	}
 
-	srv := newHTTPServer("127.0.0.1:"+port, server.New(db, static))
+	// Without a key, safebrowsing.New gives nil and links are not asked about.
+	sb := safebrowsing.New(safebrowsing.Options{Key: os.Getenv("SAFE_BROWSING_API_KEY")})
+	srv := newHTTPServer("127.0.0.1:"+port, server.New(db, static, server.WithSafeBrowsing(sb)))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -59,7 +62,7 @@ func main() {
 }
 
 // newHTTPServer sets the limits every connection gets. A check needs at most about 8.3 seconds
-// (short link trace 5 s, RDAP 3.3 s), so WriteTimeout leaves room for both.
+// (short link trace 5 s, then RDAP 3.3 s alongside Safe Browsing 3 s), so WriteTimeout leaves room.
 func newHTTPServer(addr string, h http.Handler) *http.Server {
 	return &http.Server{
 		Addr:              addr,
