@@ -28,6 +28,9 @@ const (
 	maxBody = 64 << 10
 	// maxListedAge: Google's terms allow a warning only on data received within the past 30 minutes.
 	maxListedAge = 30 * time.Minute
+	// maxCacheAge caps any cache duration Google sends; our own bound, so an absurd value cannot
+	// keep "not listed" until restart.
+	maxCacheAge = 24 * time.Hour
 	// limit: the cache keeps at most maxEntries expression hashes (about 1 MB). Raise it if the
 	// Google quota runs out because the same links are asked again too often.
 	maxEntries = 10000
@@ -306,9 +309,9 @@ func (c *Client) search(ctx context.Context, hashes [][32]byte) (map[[32]byte]st
 	if resp.StatusCode != http.StatusOK {
 		return nil, 0, ErrUnavailable
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
-	if err != nil {
-		return nil, 0, ErrUnavailable
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil || len(body) > maxBody {
+		return nil, 0, ErrUnavailable // a cut answer can parse and silently drop listed hashes
 	}
 	return parseSearchHashes(body)
 }
@@ -395,22 +398,32 @@ func parseDetail(b []byte) (string, error) {
 	return threat, err
 }
 
-// parseDuration reads a google.protobuf.Duration: seconds = 1, nanos = 2.
+// parseDuration reads a google.protobuf.Duration: seconds = 1, nanos = 2, kept within
+// 0 to maxCacheAge. A negative value (a varint at or above 1<<63) counts as 0.
 func parseDuration(b []byte) (time.Duration, error) {
-	var d time.Duration
+	const maxSeconds = uint64(maxCacheAge / time.Second)
+	var seconds, nanos uint64
 	err := eachField(b, func(num protowire.Number, typ protowire.Type, _ []byte, n uint64) error {
 		if typ != protowire.VarintType {
 			return nil
 		}
+		switch {
+		case n >= 1<<63:
+			n = 0
+		case num == 1 && n > maxSeconds:
+			n = maxSeconds
+		case num == 2 && n >= uint64(time.Second):
+			n = 0
+		}
 		switch num {
 		case 1:
-			d += time.Duration(n) * time.Second
+			seconds = n
 		case 2:
-			d += time.Duration(n)
+			nanos = n
 		}
 		return nil
 	})
-	return d, err
+	return min(time.Duration(seconds)*time.Second+time.Duration(nanos), maxCacheAge), err
 }
 
 var errMalformed = errors.New("safebrowsing: malformed answer")
