@@ -36,21 +36,28 @@ export default function App() {
   const [result, setResult] = useState<CheckResult | null>(null)
   const [notALink, setNotALink] = useState(false)
   const [tooMany, setTooMany] = useState(false)
+  const [checking, setChecking] = useState(false)
 
   async function check(e: React.FormEvent) {
     e.preventDefault()
-    const res = await fetch("/api/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ link }),
-    })
-    setTooMany(res.status === 429)
-    if (!res.ok) {
-      setNotALink(res.status !== 429)
-      return
+    if (checking) return
+    setChecking(true)
+    try {
+      const res = await fetch("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ link }),
+      })
+      setTooMany(res.status === 429)
+      if (!res.ok) {
+        setNotALink(res.status !== 429)
+        return
+      }
+      setNotALink(false)
+      setResult(await res.json())
+    } finally {
+      setChecking(false)
     }
-    setNotALink(false)
-    setResult(await res.json())
   }
 
   function reset() {
@@ -62,16 +69,13 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto w-full max-w-[480px] px-6 pt-5">
-        <p className="text-sm font-semibold text-primary">Cek Link</p>
-      </header>
-      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pb-8">
+      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-5 pb-8">
         {result ? (
           <ResultView result={result} onReset={reset} />
         ) : (
           <div className="flex flex-1 flex-col justify-center">
-            <h1 className="text-[20px] leading-snug font-semibold">Dapat link mencurigakan?</h1>
-            <p className="mt-2 mb-10 text-[15px] text-muted-foreground">Tempel di sini, kami bantu cek.</p>
+            <h1 className="text-center text-[20px] leading-snug font-semibold">Dapat link mencurigakan?</h1>
+            <p className="mt-2 mb-10 text-center text-[15px] text-muted-foreground">Tempel di sini, kami bantu cek.</p>
             <form onSubmit={check}>
               <input
                 type="text"
@@ -96,9 +100,12 @@ export default function App() {
               )}
               <button
                 type="submit"
-                className="mt-4 w-full rounded-[10px] bg-primary p-3.5 text-[15px] font-semibold text-primary-foreground"
+                disabled={checking}
+                aria-busy={checking}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-[10px] bg-primary p-3.5 text-[15px] font-semibold text-primary-foreground disabled:opacity-80"
               >
-                Cek link
+                {checking && <Spinner />}
+                {checking ? "Mengecek..." : "Cek link"}
               </button>
             </form>
           </div>
@@ -200,6 +207,16 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         </button>
       </div>
     </div>
+  )
+}
+
+// Spinner is the turning ring shown in the button while a link is being checked.
+function Spinner() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="animate-spin">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
   )
 }
 
