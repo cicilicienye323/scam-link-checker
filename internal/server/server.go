@@ -13,14 +13,32 @@ import (
 
 	"github.com/cicilicienye323/scam-link-checker/internal/checker"
 	"github.com/cicilicienye323/scam-link-checker/internal/rdap"
+	"github.com/cicilicienye323/scam-link-checker/internal/safebrowsing"
 	"github.com/cicilicienye323/scam-link-checker/internal/unshort"
 )
 
+// Option changes how New builds the handler.
+type Option func(*options)
+
+type options struct {
+	safeBrowsing *safebrowsing.Client
+}
+
+// WithSafeBrowsing asks Google Safe Browsing about links the address check leaves unknown.
+// A nil client, as safebrowsing.New gives without a key, leaves the check as it was.
+func WithSafeBrowsing(c *safebrowsing.Client) Option {
+	return func(o *options) { o.safeBrowsing = c }
+}
+
 // New returns the HTTP handler: the health check and the built web UI.
-func New(db *sql.DB, static fs.FS) http.Handler {
+func New(db *sql.DB, static fs.FS, opts ...Option) http.Handler {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
-	mux.Handle("POST /api/check", newVisitorLimit().wrap(http.HandlerFunc(check)))
+	mux.Handle("POST /api/check", newVisitorLimit().wrap(check(o.safeBrowsing)))
 	mux.Handle("GET /", http.FileServerFS(static))
 	return mux
 }
@@ -47,7 +65,14 @@ var traceSlots = make(chan struct{}, maxTraces)
 const maxCheckBody = 4096
 
 // check judges one pasted link. Bad input of any kind is answered with not_a_link.
-func check(w http.ResponseWriter, r *http.Request) {
+// sb, when not nil, is asked about links the address check leaves unknown.
+func check(sb *safebrowsing.Client) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		checkLink(w, r, sb)
+	}
+}
+
+func checkLink(w http.ResponseWriter, r *http.Request, sb *safebrowsing.Client) {
 	var req struct {
 		Link string `json:"link"`
 	}
@@ -64,11 +89,42 @@ func check(w http.ResponseWriter, r *http.Request) {
 	if unshort.IsShortener(res.Host) {
 		res = traceShort(r.Context(), res)
 	}
+	// Google is asked at the same time as RDAP, so the slowest check stays within WriteTimeout.
+	var listed chan blocklistAnswer
+	if sb != nil && res.Verdict == checker.VerdictUnknown {
+		listed = make(chan blocklistAnswer, 1)
+		go func(link string) {
+			threat, err := sb.Lookup(r.Context(), link)
+			listed <- blocklistAnswer{threat, err}
+		}(res.Link)
+	}
 	// An IP address has no registration date; an untraceable short link has no owner to ask about.
 	if res.Reason != checker.ReasonUntraceable && net.ParseIP(res.Host) == nil {
 		res = addAge(r.Context(), res)
 	}
+	if listed != nil {
+		res = applyBlocklist(res, <-listed)
+	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+type blocklistAnswer struct {
+	threat string
+	err    error
+}
+
+// applyBlocklist turns a link Google lists into danger, or notes that Google could not be asked.
+func applyBlocklist(res checker.Result, a blocklistAnswer) checker.Result {
+	switch {
+	case a.err != nil:
+		res.Blocklist = "unavailable"
+	case a.threat != "":
+		if res.Reason == checker.ReasonUntraceable {
+			res.ShortLink = "" // the link itself is the short link; showing it twice says nothing
+		}
+		res.Verdict, res.Reason, res.Brand, res.ThreatType = checker.VerdictDanger, checker.ReasonReported, nil, a.threat
+	}
+	return res
 }
 
 // traceShort judges the target of a short link, or marks the link untraceable.

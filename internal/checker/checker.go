@@ -35,6 +35,8 @@ const (
 	ReasonHomograph = "homograph"
 	// ReasonUntraceable is set by the server when a short link's target stays unknown.
 	ReasonUntraceable = "untraceable"
+	// ReasonReported is set by the server when Google Safe Browsing lists a link the address check left unknown.
+	ReasonReported = "reported"
 )
 
 // BrandInfo is the brand named in a result.
@@ -65,6 +67,10 @@ type Result struct {
 	FakeLetters []FakeLetter `json:"fakeLetters,omitempty"`
 	// MixedScript is true when a label mixes a-z with letters of another alphabet and no brand matched.
 	MixedScript bool `json:"mixedScript,omitempty"`
+	// ThreatType is the Google Safe Browsing threat type, set only for reported.
+	ThreatType string `json:"threatType,omitempty"`
+	// Blocklist is "unavailable" when Google Safe Browsing was asked but gave no answer.
+	Blocklist string `json:"blocklist,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
