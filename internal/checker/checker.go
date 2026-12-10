@@ -71,6 +71,10 @@ type Result struct {
 	ThreatType string `json:"threatType,omitempty"`
 	// Blocklist is "unavailable" when Google Safe Browsing was asked but gave no answer.
 	Blocklist string `json:"blocklist,omitempty"`
+	// FreeHosting is the free subdomain service the host sits on (blogspot.com), set when no brand matched.
+	FreeHosting string `json:"freeHosting,omitempty"`
+	// RiskyTLD is the host's TLD when it is among those most used for phishing (top), set when no brand matched.
+	RiskyTLD string `json:"riskyTld,omitempty"`
 }
 
 // Check reads the pasted text as a link and judges its address.
@@ -99,10 +103,14 @@ func Check(input string) (Result, error) {
 			}
 		}
 	}
-	if !matchBrand(&res, host, owner) && mixesScripts(host) {
+	if matchBrand(&res, host, owner) {
+		return res, nil
+	}
+	if mixesScripts(host) {
 		_, res.FakeLetters = latinForm(host)
 		res.MixedScript = true
 	}
+	res.FreeHosting, res.RiskyTLD = generalSigns(host)
 	return res, nil
 }
 
