@@ -25,6 +25,8 @@ type CheckResult = {
   mixedScript?: boolean
   threatType?: string
   blocklist?: "unavailable"
+  freeHosting?: string
+  riskyTld?: string
 }
 
 // FakeLetter is a letter from another alphabet that looks like the Latin letter it copies.
@@ -244,6 +246,15 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
         <>
           <Section title="Yang kami temukan">
             Alamat <b>{owner}</b> tidak meniru merek yang kami kenal. Kami belum bisa memastikan siapa pemiliknya.
+            {result.freeHosting && (
+              <p className="mt-2">
+                Alamat ini dibuat di layanan situs gratis ({result.freeHosting}). Siapa pun bisa membuat situs di sana
+                tanpa biaya.
+              </p>
+            )}
+            {result.riskyTld && (
+              <p className="mt-2">Akhiran .{result.riskyTld} termasuk yang paling sering dipakai situs phishing.</p>
+            )}
             <AgeLine result={result} />
           </Section>
           {result.mixedScript && (
@@ -285,15 +296,23 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
   )
 }
 
-function title({ verdict, reason, brand }: CheckResult): string {
+function title(result: CheckResult): string {
+  const { verdict, reason, brand } = result
   const name = brand?.name ?? ""
   if (verdict === "official") return `Ini alamat resmi ${name}`
   if (reason === "untraceable") return "Kami tidak bisa melihat ke mana link pendek ini mengarah"
   if (reason === "reported") return "Link ini diduga situs penipuan atau berbahaya"
+  if (verdict === "unknown" && hasWarningSign(result)) return "Hati-hati: alamat ini punya tanda yang sering dipakai penipu"
   if (verdict === "unknown") return "Kami belum menemukan tanda bahaya, tapi ini belum tentu aman"
   if (reason === "lookalike") return `Alamat ini mirip ${name}, tapi bukan milik ${name}`
   if (reason === "homograph") return `Alamat ini meniru ${name} dengan huruf dari alfabet lain`
   return `Ini bukan link resmi ${name}`
+}
+
+// hasWarningSign reports a general sign: free hosting, a TLD most used for phishing, or a new address.
+function hasWarningSign(r: CheckResult): boolean {
+  const isNew = r.registeredAt !== undefined && ageInDays(new Date(r.registeredAt)) < newAddressDays
+  return Boolean(r.freeHosting || r.riskyTld) || isNew
 }
 
 // newAddressDays is the age below which an address counts as new.
