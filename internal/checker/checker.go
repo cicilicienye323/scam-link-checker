@@ -4,6 +4,7 @@ package checker
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"slices"
@@ -289,8 +290,29 @@ func displayLink(u *url.URL) string {
 	if u.User != nil {
 		before += u.User.String() + "@"
 	}
-	return strings.Replace(s, before+escaped, before+u.Host, 1)
+	return escapeDirectionMarks(strings.Replace(s, before+escaped, before+u.Host, 1))
 }
+
+// escapeDirectionMarks writes text-direction marks as %XX. The query keeps them raw,
+// and a raw U+202E shows the rest of the link reversed on screen.
+func escapeDirectionMarks(s string) string {
+	if !strings.ContainsFunc(s, isDirectionMark) {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if !isDirectionMark(r) {
+			b.WriteRune(r)
+			continue
+		}
+		for _, c := range []byte(string(r)) {
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	return b.String()
+}
+
+func isDirectionMark(r rune) bool { return unicode.Is(unicode.Bidi_Control, r) }
 
 // parse trims the paste, adds https:// when no scheme is given and lowercases the host.
 func parse(input string) (*url.URL, error) {
