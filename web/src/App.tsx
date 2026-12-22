@@ -1,4 +1,7 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { chooseLang, savedLang, type Lang } from "./lang"
+import { texts, type Text } from "./text"
+import { chooseTheme, currentTheme, followDevice, type Theme } from "./theme"
 
 // Mirrors internal/checker.Result. The server sends codes; the plain-language text lives here.
 type CheckResult = {
@@ -37,6 +40,26 @@ export default function App() {
   const [notALink, setNotALink] = useState(false)
   const [tooMany, setTooMany] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [theme, setTheme] = useState<Theme>(currentTheme)
+  const [lang, setLang] = useState<Lang>(savedLang)
+  const t = texts[lang]
+
+  useEffect(() => followDevice(setTheme), [])
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+
+  function toggleLang() {
+    const next = lang === "en" ? "id" : "en"
+    chooseLang(next)
+    setLang(next)
+  }
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark"
+    chooseTheme(next)
+    setTheme(next)
+  }
 
   async function check(e: React.FormEvent) {
     e.preventDefault()
@@ -69,13 +92,26 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-5 pb-8">
+      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-2 pb-8">
+        <div className="-mr-3 flex h-11 justify-end gap-1">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? t.toLight : t.toDark}
+            className={cornerButton}
+          >
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
+          <button type="button" onClick={toggleLang} aria-label={t.switchLang} className={cornerButton}>
+            {t.switchLangShort}
+          </button>
+        </div>
         {result ? (
-          <ResultView result={result} onReset={reset} />
+          <ResultView result={result} t={t} onReset={reset} />
         ) : (
           <div className="flex flex-1 flex-col justify-center">
-            <h1 className="text-center text-[20px] leading-snug font-semibold">Dapat link mencurigakan?</h1>
-            <p className="mt-2 mb-10 text-center text-[15px] text-muted-foreground">Tempel di sini, kami bantu cek.</p>
+            <h1 className="text-center text-[20px] leading-snug font-semibold">{t.homeTitle}</h1>
+            <p className="mt-2 mb-10 text-center text-[15px] text-muted-foreground">{t.homeLead}</p>
             <form onSubmit={check}>
               <input
                 type="text"
@@ -83,21 +119,13 @@ export default function App() {
                 autoComplete="off"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                placeholder="Tempel link di sini"
-                aria-label="Link yang mau dicek"
+                placeholder={t.placeholder}
+                aria-label={t.inputLabel}
                 aria-invalid={notALink}
                 className={`w-full rounded-[10px] border bg-surface p-4 text-[15px] placeholder:text-muted-foreground ${notALink ? "border-destructive" : ""}`}
               />
-              {notALink && (
-                <p className="mt-2 text-[13px] text-destructive">
-                  Ini bukan link yang bisa kami cek. Contoh link: bca.co.id/promo
-                </p>
-              )}
-              {tooMany && (
-                <p className="mt-2 text-[13px] text-destructive">
-                  Terlalu banyak pengecekan dari jaringan Anda. Coba lagi dalam 1 menit.
-                </p>
-              )}
+              {notALink && <p className="mt-2 text-[13px] text-destructive">{t.notALink}</p>}
+              {tooMany && <p className="mt-2 text-[13px] text-destructive">{t.tooMany}</p>}
               <button
                 type="submit"
                 disabled={checking}
@@ -105,7 +133,7 @@ export default function App() {
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-[10px] bg-primary p-3.5 text-[15px] font-semibold text-primary-foreground disabled:opacity-80"
               >
                 {checking && <Spinner />}
-                {checking ? "Mengecek..." : "Cek link"}
+                {checking ? t.checking : t.check}
               </button>
             </form>
           </div>
@@ -120,31 +148,31 @@ type Tone = "safe" | "warn" | "danger" | "calm"
 type View = { tone: Tone; title: string; line: string; official?: { label: string; href: string } }
 
 // view turns one result into the screen's tone, title, one action line and, for a copied brand, its real site.
-function view(r: CheckResult): View {
+function view(r: CheckResult, t: Text): View {
   const name = r.brand?.name ?? ""
   const apk = r.verdict !== "official" && isApk(r.link)
-  const dontFill = apk ? "Jangan pasang aplikasi dari link ini." : "Jangan isi apa pun di link ini."
-  if (r.reason === "reported") return { tone: "danger", title: "Bahaya, link ini dilaporkan berbahaya", line: dontFill }
+  const dontFill = apk ? t.dontInstall : t.dontFill
+  if (r.reason === "reported") return { tone: "danger", title: t.reportedTitle, line: dontFill }
   if (r.verdict === "danger") {
     const site = r.brand?.officialDomains[0]
     return {
       tone: "danger",
-      title: `Bahaya, ini bukan ${name}`,
+      title: t.brandDangerTitle(name),
       line: dontFill,
-      official: site ? { label: `Buka situs resmi ${name}`, href: `https://${site}` } : undefined,
+      official: site ? { label: t.openOfficial(name), href: `https://${site}` } : undefined,
     }
   }
   if (r.verdict === "official" && r.otherAddress) {
-    return { tone: "warn", title: "Hati-hati", line: `Link ${name} ini bisa membawa Anda ke ${r.otherAddress}.` }
+    return { tone: "warn", title: t.careful, line: t.otherAddress(name, r.otherAddress) }
   }
-  if (r.verdict === "official") return { tone: "safe", title: `Aman, ini ${name} asli`, line: "Tetap jangan beri PIN atau OTP." }
+  if (r.verdict === "official") return { tone: "safe", title: t.safeTitle(name), line: t.safeLine }
   if (r.reason === "untraceable") {
-    return { tone: "warn", title: "Tujuan link ini tidak bisa dicek", line: "Minta alamat lengkapnya ke pengirim." }
+    return { tone: "warn", title: t.untraceableTitle, line: t.untraceableLine }
   }
   if (apk || r.mixedScript || hasWarningSign(r)) {
-    return { tone: "warn", title: "Hati-hati", line: apk ? "Jangan pasang aplikasi dari link ini." : "Jangan isi data pribadi dulu." }
+    return { tone: "warn", title: t.careful, line: apk ? t.dontInstall : t.noPersonalData }
   }
-  return { tone: "calm", title: "Belum ada tanda bahaya", line: "Tetap hati-hati sebelum transfer." }
+  return { tone: "calm", title: t.calmTitle, line: t.calmLine }
 }
 
 const toneText: Record<Tone, string> = {
@@ -154,20 +182,20 @@ const toneText: Record<Tone, string> = {
   calm: "text-foreground",
 }
 
-function ResultView({ result, onReset }: { result: CheckResult; onReset: () => void }) {
-  const v = view(result)
+function ResultView({ result, t, onReset }: { result: CheckResult; t: Text; onReset: () => void }) {
+  const v = view(result, t)
   return (
-    <div className="flex flex-1 flex-col items-center pt-14 text-center">
+    <div className="flex flex-1 flex-col items-center pt-6 text-center">
       <Symbol tone={v.tone} />
       <h1 className={`mt-6 text-[20px] leading-snug font-semibold ${toneText[v.tone]}`}>{v.title}</h1>
       <p className="mt-2 text-[15px]">{v.line}</p>
 
       <div className="mt-6 w-full rounded-[10px] border bg-surface p-4 text-left">
-        <span className="mb-2 block text-[12px] text-muted-foreground">Link yang dicek</span>
+        <span className="mb-2 block text-[12px] text-muted-foreground">{t.checkedLink}</span>
         {result.shortLink && <span className="block text-[15px] leading-relaxed break-all">{result.shortLink}</span>}
         {result.reason !== "untraceable" && (
           <>
-            {result.shortLink && <span className="my-1 block text-[13px] text-muted-foreground">mengarah ke</span>}
+            {result.shortLink && <span className="my-1 block text-[13px] text-muted-foreground">{t.leadsTo}</span>}
             <span className="block text-[15px] leading-relaxed break-all">{result.link}</span>
           </>
         )}
@@ -176,15 +204,15 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
       {result.reason === "reported" && (
         // Google's Safe Browsing terms require the attribution and the not-guaranteed notice.
         <p className="mt-4 text-[13px] text-muted-foreground">
-          Peringatan dari Google (
+          {t.googleBefore}
           <a href="https://developers.google.com/safe-browsing/v4/advisory" className="underline">
             Advisory provided by Google
           </a>
-          ). Data ini tidak dijamin lengkap atau bebas salah.
+          {t.googleAfter}
         </p>
       )}
       {result.blocklist === "unavailable" && (
-        <p className="mt-4 text-[13px] text-muted-foreground">Daftar link jahat tidak bisa dicek saat ini.</p>
+        <p className="mt-4 text-[13px] text-muted-foreground">{t.blocklistUnavailable}</p>
       )}
 
       <div className="mt-auto flex w-full flex-col gap-4 pt-10">
@@ -203,10 +231,31 @@ function ResultView({ result, onReset }: { result: CheckResult; onReset: () => v
           onClick={onReset}
           className="w-full rounded-[10px] border border-primary p-3.5 text-[15px] font-semibold text-primary"
         >
-          Cek link lain
+          {t.checkAnother}
         </button>
       </div>
     </div>
+  )
+}
+
+// cornerButton is the plain 44px button for the theme and language picks in the top-right corner.
+const cornerButton =
+  "inline-flex size-11 items-center justify-center rounded-[10px] text-[13px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+
+function MoonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+    </svg>
+  )
+}
+
+function SunIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
   )
 }
 

@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cek Link</title>
+    <script>
+      // Apply the saved theme, or the phone's, before the first paint. Same rule as src/theme.ts.
+      ;(function () {
+        var saved = null
+        try {
+          saved = localStorage.getItem("theme")
+        } catch (e) {}
+        var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.toggle("dark", dark)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
