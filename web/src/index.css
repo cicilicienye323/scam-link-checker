@@ -1,30 +1,55 @@
 @import "tailwindcss";
 
-/* Warm palette A (SLC-23). Source of truth: design-system.md. Primary, safe, warn and muted are a shade
-   darker than the try-out page so small text and white button text pass WCAG AA (4.5:1). */
+/* Sand-and-brown palette taken from the owl mascot. Source of truth: design-system.md.
+   Result colours (safe, warn, destructive, neutral) keep their meaning and values. */
 @custom-variant dark (&:is(.dark *));
 
+/* Fredoka, served from this site (SIL Open Font License, see assets/fonts/OFL.txt). */
+@font-face {
+  font-family: "Fredoka";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("./assets/fonts/fredoka-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fredoka";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("./assets/fonts/fredoka-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --radius: 0.625rem;
-  --background: #fff8f1;
-  --foreground: #3b2a20;
+  --radius: 1rem;
+  --background: #ffffff;
+  --foreground: #3b2414;
   --card: #ffffff;
-  --card-foreground: #3b2a20;
+  --card-foreground: #3b2414;
   --popover: #ffffff;
-  --popover-foreground: #3b2a20;
-  --primary: #b84f33;
+  --popover-foreground: #3b2414;
+  --primary: #8a4b2a;
   --primary-foreground: #ffffff;
-  --secondary: #fcebdd;
-  --secondary-foreground: #3b2a20;
-  --muted: #fcebdd;
-  --muted-foreground: #7a6252;
-  --accent: #fcebdd;
-  --accent-foreground: #3b2a20;
+  --primary-shadow: #5e321c;
+  --secondary: #f6efe6;
+  --secondary-foreground: #3b2414;
+  --muted: #f6efe6;
+  --muted-foreground: #7d6450;
+  --accent: #f6efe6;
+  --accent-foreground: #3b2414;
   --destructive: #c8453b;
-  --border: #f0dccb;
-  --input: #f0dccb;
-  --ring: #b84f33;
+  --border: #eadbc8;
+  --input: #d9be9c;
+  --ring: #8a4b2a;
   --surface: #ffffff;
+  --band: #f1dec4;
+  --lead: #6b4a33;
+  --message: #f6efe6;
+  --avatar: #d9c3a5;
+  --link: #1565c0;
+  --shadow: #3b241426;
   --safe: #2f7a4d;
   --safe-bg: #e6f4ea;
   --warn: #96600f;
@@ -35,25 +60,32 @@
 }
 
 .dark {
-  --background: #2a211c;
-  --foreground: #f7ede4;
-  --card: #352a23;
-  --card-foreground: #f7ede4;
-  --popover: #352a23;
-  --popover-foreground: #f7ede4;
-  --primary: #f2a285;
-  --primary-foreground: #2a211c;
-  --secondary: #352a23;
-  --secondary-foreground: #f7ede4;
-  --muted: #352a23;
-  --muted-foreground: #c2ae9f;
-  --accent: #352a23;
-  --accent-foreground: #f7ede4;
+  --background: #1f1712;
+  --foreground: #f6ebdd;
+  --card: #2a1f18;
+  --card-foreground: #f6ebdd;
+  --popover: #2a1f18;
+  --popover-foreground: #f6ebdd;
+  --primary: #e0a07a;
+  --primary-foreground: #2a1608;
+  --primary-shadow: #9a5e3a;
+  --secondary: #3a2c21;
+  --secondary-foreground: #f6ebdd;
+  --muted: #3a2c21;
+  --muted-foreground: #bfa88e;
+  --accent: #3a2c21;
+  --accent-foreground: #f6ebdd;
   --destructive: #f28b82;
-  --border: #4a3b31;
-  --input: #4a3b31;
-  --ring: #f2a285;
-  --surface: #352a23;
+  --border: #4a3929;
+  --input: #5a4636;
+  --ring: #e0a07a;
+  --surface: #2a1f18;
+  --band: #3a2a1e;
+  --lead: #d9c3a5;
+  --message: #3a2c21;
+  --avatar: #6b5340;
+  --link: #8ab4f8;
+  --shadow: #00000066;
   --safe: #7bd39a;
   --safe-bg: #1e3a2a;
   --warn: #f2c46b;
@@ -64,6 +96,7 @@
 }
 
 @theme inline {
+  --font-sans: "Fredoka", ui-rounded, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -92,6 +125,14 @@
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
   --color-danger-bg: var(--danger-bg);
+  --color-neutral: var(--neutral);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-band: var(--band);
+  --color-lead: var(--lead);
+  --color-message: var(--message);
+  --color-avatar: var(--avatar);
+  --color-link: var(--link);
+  --color-primary-shadow: var(--primary-shadow);
 }
 
 @layer base {
