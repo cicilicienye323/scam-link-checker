@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import owl from "./assets/owl.png"
 import { chooseLang, savedLang, type Lang } from "./lang"
 import { texts, type Text } from "./text"
 import { chooseTheme, currentTheme, followDevice, type Theme } from "./theme"
@@ -90,58 +91,92 @@ export default function App() {
     setTooMany(false)
   }
 
+  const corner = (
+    <div className="-mr-3 flex h-11 justify-end gap-1">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={theme === "dark" ? t.toLight : t.toDark}
+        className={cornerButton}
+      >
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </button>
+      <button type="button" onClick={toggleLang} aria-label={t.switchLang} className={cornerButton}>
+        {t.switchLangShort}
+      </button>
+    </div>
+  )
+
+  if (result) return <ResultView result={result} t={t} corner={corner} onReset={reset} />
+
   return (
     <div className="flex min-h-dvh flex-col">
-      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-2 pb-8">
-        <div className="-mr-3 flex h-11 justify-end gap-1">
+      <Band>
+        {corner}
+        <ExampleMessage t={t} />
+        <img src={owl} alt="" aria-hidden="true" width={128} height={128} className="mt-1 mr-2 ml-auto block size-32" />
+      </Band>
+      <main className="mx-auto w-full max-w-[480px] flex-1 px-6 pt-8 pb-8">
+        <h1 className="text-[32px] leading-[38px] font-semibold">{t.homeTitle}</h1>
+        <p className="mt-2 mb-6 text-[18px] leading-[26px] text-lead">{t.homeLead}</p>
+        <form onSubmit={check}>
+          <input
+            type="text"
+            inputMode="url"
+            autoComplete="off"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder={t.placeholder}
+            aria-label={t.inputLabel}
+            aria-invalid={notALink}
+            className={`h-15 w-full rounded-2xl border-2 bg-surface px-5 text-[17px] placeholder:text-muted-foreground ${notALink ? "border-destructive" : "border-input"}`}
+          />
+          {notALink && <p className="mt-2 text-[16px] leading-[22px] text-destructive">{t.notALink}</p>}
+          {tooMany && <p className="mt-2 text-[16px] leading-[22px] text-destructive">{t.tooMany}</p>}
           <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? t.toLight : t.toDark}
-            className={cornerButton}
+            type="submit"
+            disabled={checking}
+            aria-busy={checking}
+            className={`mt-4 flex gap-2 ${primaryButton} disabled:opacity-80`}
           >
-            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+            {checking && <Spinner />}
+            {checking ? t.checking : t.check}
           </button>
-          <button type="button" onClick={toggleLang} aria-label={t.switchLang} className={cornerButton}>
-            {t.switchLangShort}
-          </button>
-        </div>
-        {result ? (
-          <ResultView result={result} t={t} onReset={reset} />
-        ) : (
-          <div className="flex flex-1 flex-col justify-center">
-            <h1 className="text-center text-[20px] leading-snug font-semibold">{t.homeTitle}</h1>
-            <p className="mt-2 mb-10 text-center text-[15px] text-muted-foreground">{t.homeLead}</p>
-            <form onSubmit={check}>
-              <input
-                type="text"
-                inputMode="url"
-                autoComplete="off"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                placeholder={t.placeholder}
-                aria-label={t.inputLabel}
-                aria-invalid={notALink}
-                className={`w-full rounded-[10px] border bg-surface p-4 text-[15px] placeholder:text-muted-foreground ${notALink ? "border-destructive" : ""}`}
-              />
-              {notALink && <p className="mt-2 text-[13px] text-destructive">{t.notALink}</p>}
-              {tooMany && <p className="mt-2 text-[13px] text-destructive">{t.tooMany}</p>}
-              <button
-                type="submit"
-                disabled={checking}
-                aria-busy={checking}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-[10px] bg-primary p-3.5 text-[15px] font-semibold text-primary-foreground disabled:opacity-80"
-              >
-                {checking && <Spinner />}
-                {checking ? t.checking : t.check}
-              </button>
-            </form>
-          </div>
-        )}
+        </form>
       </main>
     </div>
   )
 }
+
+// Band is the sand strip at the top. It spans the whole width; its content keeps the page column.
+function Band({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-band className="rounded-b-[36px] bg-band">
+      <div className="mx-auto w-full max-w-[480px] px-6 pt-2 pb-2">{children}</div>
+    </div>
+  )
+}
+
+// ExampleMessage shows the kind of message people receive. The link is plain text on purpose, so nobody can open it.
+function ExampleMessage({ t }: { t: Text }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-3 w-[290px] max-w-[82%] rotate-3 rounded-[22px] bg-surface p-4 shadow-[0_10px_20px_var(--shadow)]"
+    >
+      <div className="flex items-center gap-3">
+        <span className="size-8 shrink-0 rounded-full bg-avatar" />
+        <span className="text-[16px] font-medium">{t.exampleSender}</span>
+      </div>
+      <div className="mt-3 rounded-[4px_16px_16px_16px] bg-message p-3 text-[16px] leading-[22px]">
+        {t.exampleMessage}
+        <span className="mt-1 block font-medium text-link underline">{exampleLink}</span>
+      </div>
+    </div>
+  )
+}
+
+const exampleLink = "cek-paket-kirim.top/bayar"
 
 type Tone = "safe" | "warn" | "danger" | "calm"
 
@@ -182,65 +217,93 @@ const toneText: Record<Tone, string> = {
   calm: "text-foreground",
 }
 
-function ResultView({ result, t, onReset }: { result: CheckResult; t: Text; onReset: () => void }) {
+// toneBubble colours the owl's speech bubble with the result's own colour.
+const toneBubble: Record<Tone, string> = {
+  safe: "bg-safe-bg border-safe",
+  warn: "bg-warn-bg border-warn",
+  danger: "bg-danger-bg border-destructive",
+  calm: "bg-neutral-bg border-neutral",
+}
+
+function ResultView({
+  result,
+  t,
+  corner,
+  onReset,
+}: {
+  result: CheckResult
+  t: Text
+  corner: React.ReactNode
+  onReset: () => void
+}) {
   const v = view(result, t)
   return (
-    <div className="flex flex-1 flex-col items-center pt-6 text-center">
-      <Symbol tone={v.tone} />
-      <h1 className={`mt-6 text-[20px] leading-snug font-semibold ${toneText[v.tone]}`}>{v.title}</h1>
-      <p className="mt-2 text-[15px]">{v.line}</p>
-
-      <div className="mt-6 w-full rounded-[10px] border bg-surface p-4 text-left">
-        <span className="mb-2 block text-[12px] text-muted-foreground">{t.checkedLink}</span>
-        {result.shortLink && <span className="block text-[15px] leading-relaxed break-all">{result.shortLink}</span>}
-        {result.reason !== "untraceable" && (
-          <>
-            {result.shortLink && <span className="my-1 block text-[13px] text-muted-foreground">{t.leadsTo}</span>}
-            <span className="block text-[15px] leading-relaxed break-all">{result.link}</span>
-          </>
-        )}
-      </div>
-
-      {result.reason === "reported" && (
-        // Google's Safe Browsing terms require the attribution and the not-guaranteed notice.
-        <p className="mt-4 text-[13px] text-muted-foreground">
-          {t.googleBefore}
-          <a href="https://developers.google.com/safe-browsing/v4/advisory" className="underline">
-            Advisory provided by Google
-          </a>
-          {t.googleAfter}
-        </p>
-      )}
-      {result.blocklist === "unavailable" && (
-        <p className="mt-4 text-[13px] text-muted-foreground">{t.blocklistUnavailable}</p>
-      )}
-
-      <div className="mt-auto flex w-full flex-col gap-4 pt-10">
-        {v.official && (
-          <a
-            href={v.official.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full rounded-[10px] bg-primary p-3.5 text-[15px] font-semibold text-primary-foreground"
-          >
-            {v.official.label}
-          </a>
-        )}
-        <button
-          type="button"
-          onClick={onReset}
-          className="w-full rounded-[10px] border border-primary p-3.5 text-[15px] font-semibold text-primary"
+    <div className="flex min-h-dvh flex-col">
+      <Band>
+        {corner}
+        <div
+          data-bubble
+          className={`mt-2 w-[316px] max-w-[88%] rounded-[24px_24px_4px_24px] border-2 p-5 shadow-[0_8px_18px_var(--shadow)] ${toneBubble[v.tone]}`}
         >
-          {t.checkAnother}
-        </button>
-      </div>
+          <Symbol tone={v.tone} />
+          <h1 className={`mt-3 text-[26px] leading-8 font-semibold ${toneText[v.tone]}`}>{v.title}</h1>
+          <p className="mt-3 text-[18px] leading-[26px]">{v.line}</p>
+        </div>
+        <img src={owl} alt="" aria-hidden="true" width={120} height={120} className="mr-2 -mt-2 ml-auto block size-30" />
+      </Band>
+
+      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-7 pb-8">
+        <div className="w-full rounded-[20px] border-2 border-border bg-surface p-5">
+          <span className="mb-2 block text-[16px] font-medium text-muted-foreground">{t.checkedLink}</span>
+          {result.shortLink && <span className="block text-[17px] leading-[25px] break-all">{result.shortLink}</span>}
+          {result.reason !== "untraceable" && (
+            <>
+              {result.shortLink && <span className="my-1 block text-[16px] text-muted-foreground">{t.leadsTo}</span>}
+              <span className="block text-[17px] leading-[25px] break-all">{result.link}</span>
+            </>
+          )}
+        </div>
+
+        {result.reason === "reported" && (
+          // Google's Safe Browsing terms require the attribution and the not-guaranteed notice.
+          <p className="mt-4 text-[16px] leading-[22px] text-muted-foreground">
+            {t.googleBefore}
+            <a href="https://developers.google.com/safe-browsing/v4/advisory" className="underline">
+              Advisory provided by Google
+            </a>
+            {t.googleAfter}
+          </p>
+        )}
+        {result.blocklist === "unavailable" && (
+          <p className="mt-4 text-[16px] leading-[22px] text-muted-foreground">{t.blocklistUnavailable}</p>
+        )}
+
+        <div className="mt-auto flex w-full flex-col gap-4 pt-10">
+          {v.official && (
+            <a href={v.official.href} target="_blank" rel="noopener noreferrer" className={`flex ${primaryButton}`}>
+              {v.official.label}
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={onReset}
+            className="h-15 w-full rounded-2xl border-2 border-primary bg-surface text-[20px] font-semibold text-primary shadow-[0_4px_0_var(--input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t.checkAnother}
+          </button>
+        </div>
+      </main>
     </div>
   )
 }
 
+// primaryButton is the thick brown button with a solid shadow underneath, so it looks pressable.
+const primaryButton =
+  "h-15 w-full items-center justify-center rounded-2xl bg-primary text-[20px] font-semibold text-primary-foreground shadow-[0_5px_0_var(--primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+
 // cornerButton is the plain 44px button for the theme and language picks in the top-right corner.
 const cornerButton =
-  "inline-flex size-11 items-center justify-center rounded-[10px] text-[13px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  "inline-flex size-11 items-center justify-center rounded-[10px] text-[16px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 
 function MoonIcon() {
   return (
@@ -274,7 +337,7 @@ function Symbol({ tone }: { tone: Tone }) {
   const color = { safe: "var(--safe)", warn: "var(--warn)", danger: "var(--destructive)", calm: "var(--neutral)" }[tone]
   const fill = { safe: "var(--safe-bg)", warn: "var(--warn-bg)", danger: "var(--danger-bg)", calm: "var(--neutral-bg)" }[tone]
   return (
-    <svg viewBox="0 0 48 48" width="72" height="72" aria-hidden="true" fill="none" stroke={color} strokeWidth="2.5">
+    <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke={color} strokeWidth="2.5">
       {tone === "safe" && (
         <>
           <path d="M24 4c6 4 11 5 16 5v13c0 11-7 18-16 22C15 40 8 33 8 22V9c5 0 10-1 16-5z" fill={fill} strokeLinejoin="round" />

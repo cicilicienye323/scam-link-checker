@@ -4,6 +4,8 @@ import type { Lang } from "./lang"
 const id = {
   homeTitle: "Dapat link mencurigakan?",
   homeLead: "Tempel di sini, kami bantu cek.",
+  exampleSender: "Nomor tak dikenal",
+  exampleMessage: "Paket Anda tertahan. Bayar ongkir Rp12.000 di sini:",
   placeholder: "Tempel link di sini",
   inputLabel: "Link yang mau dicek",
   notALink: "Ini bukan link yang bisa kami cek. Contoh link: bca.co.id/promo",
@@ -42,6 +44,8 @@ export type Text = typeof id
 const en: Text = {
   homeTitle: "Got a suspicious link?",
   homeLead: "Paste it here and we'll check it.",
+  exampleSender: "Unknown number",
+  exampleMessage: "Your package is on hold. Pay the Rp12,000 fee here:",
   placeholder: "Paste the link here",
   inputLabel: "Link to check",
   notALink: "This isn't a link we can check. Example: bca.co.id/promo",
