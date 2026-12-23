@@ -111,14 +111,16 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Band>
+      <Band className="h-[400px]">
+        <Cloud className="top-[64px] left-[250px] h-[34px] w-[90px]" />
+        <Cloud className="top-[200px] left-[20px] h-[26px] w-[70px]" />
         {corner}
         <ExampleMessage t={t} />
-        <img src={owl} alt="" aria-hidden="true" width={128} height={128} className="mt-1 mr-2 ml-auto block size-32" />
+        <Owl className="absolute inset-x-0 bottom-10 mx-auto" />
       </Band>
-      <main className="mx-auto w-full max-w-[480px] flex-1 px-6 pt-8 pb-8">
-        <h1 className="text-[32px] leading-[38px] font-semibold">{t.homeTitle}</h1>
-        <p className="mt-2 mb-6 text-[18px] leading-[26px] text-lead">{t.homeLead}</p>
+      <main className="mx-auto w-full max-w-[480px] flex-1 px-6 pt-7 pb-8">
+        <h1 className="text-center text-[30px] leading-9 font-extrabold">{t.homeTitle}</h1>
+        <p className="mt-2 mb-6 text-center text-[18px] leading-[26px] text-lead">{t.homeLead}</p>
         <form onSubmit={check}>
           <input
             type="text"
@@ -129,10 +131,10 @@ export default function App() {
             placeholder={t.placeholder}
             aria-label={t.inputLabel}
             aria-invalid={notALink}
-            className={`h-15 w-full rounded-2xl border-2 bg-surface px-5 text-[17px] placeholder:text-muted-foreground ${notALink ? "border-destructive" : "border-input"}`}
+            className={`h-15 w-full rounded-[20px] border-2 bg-surface px-5 text-[17px] placeholder:text-muted-foreground ${notALink ? "border-destructive" : "border-input"}`}
           />
-          {notALink && <p className="mt-2 text-[16px] leading-[22px] text-destructive">{t.notALink}</p>}
-          {tooMany && <p className="mt-2 text-[16px] leading-[22px] text-destructive">{t.tooMany}</p>}
+          {notALink && <p className="mt-[10px] text-[16px] leading-[22px] text-destructive">{t.notALink}</p>}
+          {tooMany && <p className="mt-[10px] text-[16px] leading-[22px] text-destructive">{t.tooMany}</p>}
           <button
             type="submit"
             disabled={checking}
@@ -148,11 +150,35 @@ export default function App() {
   )
 }
 
-// Band is the sand strip at the top. It spans the whole width; its content keeps the page column.
-function Band({ children }: { children: React.ReactNode }) {
+// Band is the sky at the top, closed by a curved hill. It spans the whole width; its content keeps the page column.
+function Band({ className = "", children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div data-band className="rounded-b-[36px] bg-band">
-      <div className="mx-auto w-full max-w-[480px] px-6 pt-2 pb-2">{children}</div>
+    <div data-band className="relative bg-band">
+      <div className={`relative mx-auto w-full max-w-[480px] px-6 pt-2 pb-2 ${className}`}>{children}</div>
+      <svg
+        data-hill
+        viewBox="0 0 390 44"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="absolute -bottom-px left-0 block h-11 w-full"
+      >
+        <path d="M0 20 C 110 -5, 250 36, 390 9 L390 44 L0 44 Z" fill="var(--background)" />
+      </svg>
+    </div>
+  )
+}
+
+// Cloud is one soft ellipse in the sky. Decoration only.
+function Cloud({ className }: { className: string }) {
+  return <span aria-hidden="true" className={`absolute rounded-[50%] bg-cloud ${className}`} />
+}
+
+// Owl is the 128px mascot standing on its own shadow. Decoration only.
+function Owl({ className }: { className: string }) {
+  return (
+    <div aria-hidden="true" className={`z-1 w-32 ${className}`}>
+      <img src={owl} alt="" width={128} height={128} className="block size-32" />
+      <span className="mx-auto -mt-1.5 block h-3.5 w-30 rounded-[50%] bg-ground" />
     </div>
   )
 }
@@ -161,17 +187,12 @@ function Band({ children }: { children: React.ReactNode }) {
 function ExampleMessage({ t }: { t: Text }) {
   return (
     <div
+      data-message
       aria-hidden="true"
-      className="mt-3 w-[290px] max-w-[82%] rotate-3 rounded-[22px] bg-surface p-4 shadow-[0_10px_20px_var(--shadow)]"
+      className="absolute top-[60px] left-4 z-1 w-56 rounded-[20px_20px_20px_4px] bg-surface px-4 py-3 text-[16px] leading-[22px] shadow-[0_6px_14px_var(--shadow)]"
     >
-      <div className="flex items-center gap-3">
-        <span className="size-8 shrink-0 rounded-full bg-avatar" />
-        <span className="text-[16px] font-medium">{t.exampleSender}</span>
-      </div>
-      <div className="mt-3 rounded-[4px_16px_16px_16px] bg-message p-3 text-[16px] leading-[22px]">
-        {t.exampleMessage}
-        <span className="mt-1 block font-medium text-link underline">{exampleLink}</span>
-      </div>
+      {t.exampleMessage}
+      <span className="mt-1 block font-bold text-link underline">{exampleLink}</span>
     </div>
   )
 }
@@ -243,18 +264,18 @@ function ResultView({
         {corner}
         <div
           data-bubble
-          className={`mt-2 w-[316px] max-w-[88%] rounded-[24px_24px_4px_24px] border-2 p-5 shadow-[0_8px_18px_var(--shadow)] ${toneBubble[v.tone]}`}
+          className={`mt-2 w-full rounded-[24px_24px_4px_24px] border-2 p-5 shadow-[0_8px_18px_var(--shadow)] ${toneBubble[v.tone]}`}
         >
           <Symbol tone={v.tone} />
-          <h1 className={`mt-3 text-[26px] leading-8 font-semibold ${toneText[v.tone]}`}>{v.title}</h1>
+          <h1 className={`mt-3 text-[26px] leading-8 font-extrabold ${toneText[v.tone]}`}>{v.title}</h1>
           <p className="mt-3 text-[18px] leading-[26px]">{v.line}</p>
         </div>
-        <img src={owl} alt="" aria-hidden="true" width={120} height={120} className="mr-2 -mt-2 ml-auto block size-30" />
+        <Owl className="relative mr-2 -mt-3.5 ml-auto" />
       </Band>
 
-      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-7 pb-8">
+      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-6 pb-8">
         <div className="w-full rounded-[20px] border-2 border-border bg-surface p-5">
-          <span className="mb-2 block text-[16px] font-medium text-muted-foreground">{t.checkedLink}</span>
+          <span className="mb-2 block text-[16px] font-bold text-muted-foreground">{t.checkedLink}</span>
           {result.shortLink && <span className="block text-[17px] leading-[25px] break-all">{result.shortLink}</span>}
           {result.reason !== "untraceable" && (
             <>
@@ -287,7 +308,7 @@ function ResultView({
           <button
             type="button"
             onClick={onReset}
-            className="h-15 w-full rounded-2xl border-2 border-primary bg-surface text-[20px] font-semibold text-primary shadow-[0_4px_0_var(--input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="h-15 w-full rounded-[20px] border-2 border-primary bg-surface text-[19px] font-extrabold text-primary shadow-[0_4px_0_var(--input)] transition-[translate,box-shadow] duration-80 ease-out active:translate-y-[3px] active:shadow-[0_1px_0_var(--input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {t.checkAnother}
           </button>
@@ -297,13 +318,13 @@ function ResultView({
   )
 }
 
-// primaryButton is the thick brown button with a solid shadow underneath, so it looks pressable.
+// primaryButton is the thick blue button with a solid shadow underneath; pressing sinks it 3px onto the shadow.
 const primaryButton =
-  "h-15 w-full items-center justify-center rounded-2xl bg-primary text-[20px] font-semibold text-primary-foreground shadow-[0_5px_0_var(--primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  "h-15 w-full items-center justify-center rounded-[20px] bg-primary text-[19px] font-extrabold text-primary-foreground shadow-[0_5px_0_var(--primary-shadow)] transition-[translate,box-shadow] duration-80 ease-out active:translate-y-[3px] active:shadow-[0_2px_0_var(--primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 
 // cornerButton is the plain 44px button for the theme and language picks in the top-right corner.
 const cornerButton =
-  "inline-flex size-11 items-center justify-center rounded-[10px] text-[16px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  "inline-flex size-11 items-center justify-center rounded-[10px] text-[16px] font-extrabold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 
 function MoonIcon() {
   return (
