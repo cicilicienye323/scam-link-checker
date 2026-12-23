@@ -23,22 +23,13 @@
 }
 
 :root {
-  --radius: 1.25rem;
   --background: #f5faff;
   --foreground: #17324d;
-  --card: #ffffff;
-  --card-foreground: #17324d;
-  --popover: #ffffff;
-  --popover-foreground: #17324d;
   --primary: #1971c2;
   --primary-foreground: #ffffff;
   --primary-shadow: #0f4c8a;
-  --secondary: #eaf3fb;
-  --secondary-foreground: #17324d;
   --muted: #eaf3fb;
   --muted-foreground: #5a6e82;
-  --accent: #eaf3fb;
-  --accent-foreground: #17324d;
   --destructive: #c8453b;
   --border: #d6e6f2;
   --input: #6f98bc;
@@ -63,19 +54,11 @@
 .dark {
   --background: #0f1b26;
   --foreground: #eaf3fb;
-  --card: #172634;
-  --card-foreground: #eaf3fb;
-  --popover: #172634;
-  --popover-foreground: #eaf3fb;
   --primary: #6cb4f5;
   --primary-foreground: #0b2238;
   --primary-shadow: #2f6fa8;
-  --secondary: #22374b;
-  --secondary-foreground: #eaf3fb;
   --muted: #22374b;
   --muted-foreground: #93a9bc;
-  --accent: #22374b;
-  --accent-foreground: #eaf3fb;
   --destructive: #f28b82;
   --border: #22374b;
   --input: #56789a;
@@ -99,24 +82,12 @@
 
 @theme inline {
   --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
