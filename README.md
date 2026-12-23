@@ -3,8 +3,6 @@
 Paste a suspicious link, get a plain-language answer on whether it is safe and why.
 Built for people in Indonesia who receive scam links over WhatsApp and SMS.
 
-**Live:** https://ceklink.sientechauto.my.id
-
 ![Home screen, a dangerous result in light mode, and the same result in dark mode](.github/screens.png)
 
 ## The problem
@@ -145,8 +143,3 @@ Open http://127.0.0.1:8090. Health check: http://127.0.0.1:8090/healthz.
 ```
 go test ./cmd/... ./internal/... ./web/... -p 2
 ```
-
-## Credits
-
-- Owl mascot: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji), MIT License (`web/src/assets/owl-LICENSE.txt`).
-- Font: Nunito, SIL Open Font License (`web/src/assets/fonts/OFL.txt`).
