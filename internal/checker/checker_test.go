@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// SLC-13, AC-2: a link pasted without a scheme gives the same result as with https://,
+// A link pasted without a scheme gives the same result as with https://,
 // even when "://" appears later in the link, such as in a query value.
 func TestCheckLinkWithSchemeInQuery(t *testing.T) {
 	const loose = "bca.co.id/login?next=https://evil.com"

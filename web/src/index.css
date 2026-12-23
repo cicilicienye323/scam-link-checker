@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Sky-blue palette (version A). Source of truth: design-system.md.
+/* Sky-blue palette.
    Result colours (safe, warn, destructive, neutral) keep their meaning and values. */
 @custom-variant dark (&:is(.dark *));
 
@@ -119,7 +119,7 @@
 }
 
 /* Motion. Only transform and opacity move, plus the result symbol's line, drawn through stroke-dashoffset.
-   Durations come from design-system.md, Gerakan. */
+   Durations: 150 to 300 ms per screen change, 1.1 s per loading bar loop. The 80 ms button press is in App.tsx. */
 :root {
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.25);
