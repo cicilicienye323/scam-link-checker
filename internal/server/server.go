@@ -4,7 +4,6 @@ package server
 import (
 	"context"
 	"crypto/tls"
-	"database/sql"
 	"encoding/json"
 	"io/fs"
 	"net"
@@ -31,13 +30,13 @@ func WithSafeBrowsing(c *safebrowsing.Client) Option {
 }
 
 // New returns the HTTP handler: the health check and the built web UI.
-func New(db *sql.DB, static fs.FS, opts ...Option) http.Handler {
+func New(static fs.FS, opts ...Option) http.Handler {
 	var o options
 	for _, opt := range opts {
 		opt(&o)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthz(db))
+	mux.HandleFunc("GET /healthz", healthz)
 	mux.Handle("POST /api/check", newVisitorLimit().wrap(check(o.safeBrowsing)))
 	mux.Handle("GET /", http.FileServerFS(static))
 	return mux
@@ -170,19 +169,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// healthz reports 200 when the database answers a ping, 503 otherwise.
-func healthz(db *sql.DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-
-		status, body := http.StatusOK, map[string]string{"status": "ok"}
-		if err := db.PingContext(ctx); err != nil {
-			status, body = http.StatusServiceUnavailable, map[string]string{"status": "database unavailable"}
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(body)
-	}
+// healthz reports 200 while the server answers requests.
+func healthz(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
