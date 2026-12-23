@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import owl from "./assets/owl.png"
 import { chooseLang, savedLang, type Lang } from "./lang"
 import { texts, type Text } from "./text"
@@ -35,12 +35,26 @@ type CheckResult = {
   otherAddress?: string
 }
 
+type Screen = "home" | "loading" | "result"
+
+// leaveMs is how long a screen fades out before the next one is shown.
+const leaveMs = 150
+// minLoadingMs keeps the loading screen up this long, because a shorter flash looks like a glitch.
+const minLoadingMs = 600
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 export default function App() {
   const [link, setLink] = useState("")
   const [result, setResult] = useState<CheckResult | null>(null)
   const [notALink, setNotALink] = useState(false)
   const [tooMany, setTooMany] = useState(false)
-  const [checking, setChecking] = useState(false)
+  const [screen, setScreen] = useState<Screen>("home")
+  const [leaving, setLeaving] = useState(false)
+  // focusField puts the cursor in the field when the home screen comes back from a result, ready to paste.
+  const [focusField, setFocusField] = useState(false)
+  // busy blocks a second check until the first one has left the loading screen; state would update too late.
+  const busy = useRef(false)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const [lang, setLang] = useState<Lang>(savedLang)
   const t = texts[lang]
@@ -62,33 +76,61 @@ export default function App() {
     setTheme(next)
   }
 
+  // leave fades the current screen out, then shows what show sets up.
+  async function leave(show: () => void) {
+    setLeaving(true)
+    await sleep(leaveMs)
+    setLeaving(false)
+    show()
+  }
+
   async function check(e: React.FormEvent) {
     e.preventDefault()
-    if (checking) return
-    setChecking(true)
+    if (busy.current) return
+    busy.current = true
+    const started = performance.now()
+    const shown = leave(() => setScreen("loading"))
+    // A failed network call returns to the home screen without a message, as before.
+    let next = () => setScreen("home")
     try {
       const res = await fetch("/api/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ link }),
       })
-      setTooMany(res.status === 429)
-      if (!res.ok) {
-        setNotALink(res.status !== 429)
-        return
+      if (res.ok) {
+        const answer: CheckResult = await res.json()
+        next = () => {
+          setNotALink(false)
+          setTooMany(false)
+          setResult(answer)
+          setScreen("result")
+        }
+      } else {
+        next = () => {
+          setTooMany(res.status === 429)
+          setNotALink(res.status !== 429)
+          setScreen("home")
+        }
       }
-      setNotALink(false)
-      setResult(await res.json())
-    } finally {
-      setChecking(false)
+    } catch {
+      // keep next: back to the home screen
     }
+    await shown
+    await sleep(minLoadingMs - (performance.now() - started))
+    await leave(next)
+    busy.current = false
   }
 
   function reset() {
-    setLink("")
-    setResult(null)
-    setNotALink(false)
-    setTooMany(false)
+    void leave(() => {
+      setLink("")
+      setResult(null)
+      setNotALink(false)
+      setTooMany(false)
+      setFocusField(true)
+      setScreen("home")
+    })
   }
 
   const corner = (
@@ -107,10 +149,14 @@ export default function App() {
     </div>
   )
 
-  if (result) return <ResultView result={result} t={t} corner={corner} onReset={reset} />
+  const motion = leaving ? "motion-leave" : ""
+  if (screen === "loading") return <Loading link={link} t={t} className={motion} />
+  if (screen === "result" && result) {
+    return <ResultView result={result} t={t} corner={corner} onReset={reset} className={motion} />
+  }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={`flex min-h-dvh flex-col ${motion}`}>
       <Band className="h-[400px]">
         <Cloud className="top-[64px] left-[250px] h-[34px] w-[90px]" />
         <Cloud className="top-[200px] left-[20px] h-[26px] w-[70px]" />
@@ -118,7 +164,7 @@ export default function App() {
         <ExampleMessage t={t} />
         <Owl className="absolute inset-x-0 bottom-10 mx-auto" />
       </Band>
-      <main className="mx-auto w-full max-w-[480px] flex-1 px-6 pt-7 pb-8">
+      <main className="motion-home mx-auto w-full max-w-[480px] flex-1 px-6 pt-7 pb-8">
         <h1 className="text-center text-[30px] leading-9 font-extrabold">{t.homeTitle}</h1>
         <p className="mt-2 mb-6 text-center text-[18px] leading-[26px] text-lead">{t.homeLead}</p>
         <form onSubmit={check}>
@@ -126,6 +172,7 @@ export default function App() {
             type="text"
             inputMode="url"
             autoComplete="off"
+            autoFocus={focusField}
             value={link}
             onChange={(e) => setLink(e.target.value)}
             placeholder={t.placeholder}
@@ -135,17 +182,41 @@ export default function App() {
           />
           {notALink && <p className="mt-[10px] text-[16px] leading-[22px] text-destructive">{t.notALink}</p>}
           {tooMany && <p className="mt-[10px] text-[16px] leading-[22px] text-destructive">{t.tooMany}</p>}
-          <button
-            type="submit"
-            disabled={checking}
-            aria-busy={checking}
-            className={`mt-4 flex gap-2 ${primaryButton} disabled:opacity-80`}
-          >
-            {checking && <Spinner />}
-            {checking ? t.checking : t.check}
+          <button type="submit" className={`mt-4 flex ${primaryButton}`}>
+            {t.check}
           </button>
         </form>
       </main>
+    </div>
+  )
+}
+
+// Loading fills the screen with sky while the server checks the link. The bar only shows that work goes on:
+// the server sends no progress. After 2 seconds a line explains that short links take longer.
+function Loading({ link, t, className }: { link: string; t: Text; className: string }) {
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setWaiting(true), 2000)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <div
+      data-loading
+      role="status"
+      className={`motion-fade flex min-h-dvh flex-col items-center justify-center bg-band px-8 text-center ${className}`}
+    >
+      <img src={owl} alt="" aria-hidden="true" width={128} height={128} className="block size-32" />
+      <p className="mt-5 text-[26px] leading-8 font-extrabold">{t.loadingTitle}</p>
+      <p className="mt-5 max-w-full rounded-full bg-surface px-4 py-2 text-[16px] leading-[22px] break-all text-lead">
+        {link.trim()}
+      </p>
+      <div data-bar aria-hidden="true" className="mt-7 h-2 w-50 overflow-hidden rounded-[4px] bg-loading-track">
+        <span className="motion-bar block h-full w-20 rounded-[4px] bg-primary" />
+      </div>
+      {/* The room for the line is kept from the start, so nothing above it moves when it appears. */}
+      <p className="mt-3 min-h-11 text-[16px] leading-[22px]">
+        {waiting && <span className="motion-wait">{t.stillChecking}</span>}
+      </p>
     </div>
   )
 }
@@ -189,7 +260,7 @@ function ExampleMessage({ t }: { t: Text }) {
     <div
       data-message
       aria-hidden="true"
-      className="absolute top-[60px] left-4 z-1 w-56 rounded-[20px_20px_20px_4px] bg-surface px-4 py-3 text-[16px] leading-[22px] shadow-[0_6px_14px_var(--shadow)]"
+      className="motion-message absolute top-[60px] left-4 z-1 w-56 rounded-[20px_20px_20px_4px] bg-surface px-4 py-3 text-[16px] leading-[22px] shadow-[0_6px_14px_var(--shadow)]"
     >
       {t.exampleMessage}
       <span className="mt-1 block font-bold text-link underline">{exampleLink}</span>
@@ -251,20 +322,22 @@ function ResultView({
   t,
   corner,
   onReset,
+  className,
 }: {
   result: CheckResult
   t: Text
   corner: React.ReactNode
   onReset: () => void
+  className: string
 }) {
   const v = view(result, t)
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={`flex min-h-dvh flex-col ${className}`}>
       <Band>
         {corner}
         <div
           data-bubble
-          className={`mt-2 w-full rounded-[24px_24px_4px_24px] border-2 p-5 shadow-[0_8px_18px_var(--shadow)] ${toneBubble[v.tone]}`}
+          className={`motion-pop mt-2 w-full rounded-[24px_24px_4px_24px] border-2 p-5 shadow-[0_8px_18px_var(--shadow)] ${toneBubble[v.tone]}`}
         >
           <Symbol tone={v.tone} />
           <h1 className={`mt-3 text-[26px] leading-8 font-extrabold ${toneText[v.tone]}`}>{v.title}</h1>
@@ -273,7 +346,7 @@ function ResultView({
         <Owl className="relative mr-2 -mt-3.5 ml-auto" />
       </Band>
 
-      <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-6 pb-8">
+      <main className="motion-rise mx-auto flex w-full max-w-[480px] flex-1 flex-col px-6 pt-6 pb-8">
         <div className="w-full rounded-[20px] border-2 border-border bg-surface p-5">
           <span className="mb-2 block text-[16px] font-bold text-muted-foreground">{t.checkedLink}</span>
           {result.shortLink && <span className="block text-[17px] leading-[25px] break-all">{result.shortLink}</span>}
@@ -308,7 +381,7 @@ function ResultView({
           <button
             type="button"
             onClick={onReset}
-            className="h-15 w-full rounded-[20px] border-2 border-primary bg-surface text-[19px] font-extrabold text-primary shadow-[0_4px_0_var(--input)] transition-[translate,box-shadow] duration-80 ease-out active:translate-y-[3px] active:shadow-[0_1px_0_var(--input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="h-15 w-full rounded-[20px] border-2 border-primary bg-surface text-[19px] font-extrabold text-primary shadow-[0_4px_0_var(--input)] transition-[translate] duration-80 ease-out active:translate-y-[3px] motion-reduce:transition-none motion-reduce:active:translate-y-0 active:shadow-[0_1px_0_var(--input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {t.checkAnother}
           </button>
@@ -319,8 +392,9 @@ function ResultView({
 }
 
 // primaryButton is the thick blue button with a solid shadow underneath; pressing sinks it 3px onto the shadow.
+// Only the sinking is animated; the shadow changes at once, so the press stays a transform.
 const primaryButton =
-  "h-15 w-full items-center justify-center rounded-[20px] bg-primary text-[19px] font-extrabold text-primary-foreground shadow-[0_5px_0_var(--primary-shadow)] transition-[translate,box-shadow] duration-80 ease-out active:translate-y-[3px] active:shadow-[0_2px_0_var(--primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  "h-15 w-full items-center justify-center rounded-[20px] bg-primary text-[19px] font-extrabold text-primary-foreground shadow-[0_5px_0_var(--primary-shadow)] transition-[translate] duration-80 ease-out active:translate-y-[3px] motion-reduce:transition-none motion-reduce:active:translate-y-0 active:shadow-[0_2px_0_var(--primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 
 // cornerButton is the plain 44px button for the theme and language picks in the top-right corner.
 const cornerButton =
@@ -343,17 +417,8 @@ function SunIcon() {
   )
 }
 
-// Spinner is the turning ring shown in the button while a link is being checked.
-function Spinner() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="animate-spin">
-      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
-      <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 // Symbol draws the result's mark: shield for safe, exclamation for warn, cross for danger, dots for calm.
+// The inner line of the first three draws itself as the result appears.
 function Symbol({ tone }: { tone: Tone }) {
   const color = { safe: "var(--safe)", warn: "var(--warn)", danger: "var(--destructive)", calm: "var(--neutral)" }[tone]
   const fill = { safe: "var(--safe-bg)", warn: "var(--warn-bg)", danger: "var(--danger-bg)", calm: "var(--neutral-bg)" }[tone]
@@ -362,20 +427,20 @@ function Symbol({ tone }: { tone: Tone }) {
       {tone === "safe" && (
         <>
           <path d="M24 4c6 4 11 5 16 5v13c0 11-7 18-16 22C15 40 8 33 8 22V9c5 0 10-1 16-5z" fill={fill} strokeLinejoin="round" />
-          <path d="M16 24l6 6 10-11" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="motion-draw" d="M16 24l6 6 10-11" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
       {tone === "warn" && (
         <>
           <circle cx="24" cy="24" r="20" fill={fill} />
-          <path d="M24 14v13" strokeWidth="3.5" strokeLinecap="round" />
+          <path className="motion-draw" d="M24 14v13" strokeWidth="3.5" strokeLinecap="round" />
           <circle cx="24" cy="33.5" r="2.3" fill={color} stroke="none" />
         </>
       )}
       {tone === "danger" && (
         <>
           <rect x="5" y="5" width="38" height="38" rx="9" fill={fill} />
-          <path d="M18 18l12 12M30 18L18 30" strokeWidth="3.5" strokeLinecap="round" />
+          <path className="motion-draw" d="M18 18l12 12M30 18L18 30" strokeWidth="3.5" strokeLinecap="round" />
         </>
       )}
       {tone === "calm" && (

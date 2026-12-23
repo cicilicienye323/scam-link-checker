@@ -146,3 +146,107 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+/* Motion. Only transform and opacity move, plus the result symbol's line, drawn through stroke-dashoffset.
+   Durations come from design-system.md, Gerakan. */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 140;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* The home screen comes in without blocking the field: it can be typed in from the first frame. */
+.motion-home {
+  animation: fade-in 250ms 80ms ease-out both;
+}
+.motion-message {
+  transform-origin: 0 100%;
+  animation: pop 250ms 150ms var(--ease-pop) both;
+}
+.motion-fade {
+  animation: fade-in 200ms ease-out both;
+}
+.motion-wait {
+  display: block;
+  animation: fade-in 200ms ease-out both;
+}
+.motion-bar {
+  animation: slide 1.1s ease-in-out infinite;
+}
+/* The result settles within 300ms of showing: 150ms fade-out before it keeps the whole move under 500ms. */
+.motion-rise {
+  animation: rise 300ms var(--ease-out) both;
+}
+.motion-pop {
+  transform-origin: 85% 100%;
+  animation: pop 250ms 50ms var(--ease-pop) both;
+}
+.motion-draw {
+  stroke-dasharray: 140;
+  animation: draw 220ms 80ms ease-out both;
+}
+/* Reduce motion: nothing moves or grows, everything only fades for 150ms; the loading bar pulses in place. */
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-home,
+  .motion-message,
+  .motion-fade,
+  .motion-wait,
+  .motion-rise,
+  .motion-pop {
+    animation: fade-in 150ms ease-out both;
+  }
+  .motion-draw {
+    animation: none;
+  }
+  .motion-bar {
+    width: 100%;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+}
+/* Last, so a screen that is leaving fades out even when it also carries its entrance class. */
+.motion-leave {
+  animation: fade-out 150ms ease-in both;
+}
