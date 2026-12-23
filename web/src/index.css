@@ -1,55 +1,56 @@
 @import "tailwindcss";
 
-/* Sand-and-brown palette taken from the owl mascot. Source of truth: design-system.md.
+/* Sky-blue palette (version A). Source of truth: design-system.md.
    Result colours (safe, warn, destructive, neutral) keep their meaning and values. */
 @custom-variant dark (&:is(.dark *));
 
-/* Fredoka, served from this site (SIL Open Font License, see assets/fonts/OFL.txt). */
+/* Nunito, served from this site (SIL Open Font License, see assets/fonts/OFL.txt). */
 @font-face {
-  font-family: "Fredoka";
+  font-family: "Nunito";
   font-style: normal;
-  font-weight: 300 700;
+  font-weight: 400 800;
   font-display: swap;
-  src: url("./assets/fonts/fredoka-latin-ext.woff2") format("woff2");
+  src: url("./assets/fonts/nunito-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Fredoka";
+  font-family: "Nunito";
   font-style: normal;
-  font-weight: 300 700;
+  font-weight: 400 800;
   font-display: swap;
-  src: url("./assets/fonts/fredoka-latin.woff2") format("woff2");
+  src: url("./assets/fonts/nunito-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  --radius: 1rem;
-  --background: #ffffff;
-  --foreground: #3b2414;
+  --radius: 1.25rem;
+  --background: #f5faff;
+  --foreground: #17324d;
   --card: #ffffff;
-  --card-foreground: #3b2414;
+  --card-foreground: #17324d;
   --popover: #ffffff;
-  --popover-foreground: #3b2414;
-  --primary: #8a4b2a;
+  --popover-foreground: #17324d;
+  --primary: #1971c2;
   --primary-foreground: #ffffff;
-  --primary-shadow: #5e321c;
-  --secondary: #f6efe6;
-  --secondary-foreground: #3b2414;
-  --muted: #f6efe6;
-  --muted-foreground: #7d6450;
-  --accent: #f6efe6;
-  --accent-foreground: #3b2414;
+  --primary-shadow: #0f4c8a;
+  --secondary: #eaf3fb;
+  --secondary-foreground: #17324d;
+  --muted: #eaf3fb;
+  --muted-foreground: #5a6e82;
+  --accent: #eaf3fb;
+  --accent-foreground: #17324d;
   --destructive: #c8453b;
-  --border: #eadbc8;
-  --input: #d9be9c;
-  --ring: #8a4b2a;
+  --border: #d6e6f2;
+  --input: #6f98bc;
+  --ring: #1971c2;
   --surface: #ffffff;
-  --band: #f1dec4;
-  --lead: #6b4a33;
-  --message: #f6efe6;
-  --avatar: #d9c3a5;
+  --band: #8ecdf2;
+  --lead: #3e5468;
   --link: #1565c0;
-  --shadow: #3b241426;
+  --shadow: #17324d26;
+  --cloud: #ffffffb3;
+  --ground: #17324d1f;
+  --loading-track: #17324d24;
   --safe: #2f7a4d;
   --safe-bg: #e6f4ea;
   --warn: #96600f;
@@ -60,32 +61,33 @@
 }
 
 .dark {
-  --background: #1f1712;
-  --foreground: #f6ebdd;
-  --card: #2a1f18;
-  --card-foreground: #f6ebdd;
-  --popover: #2a1f18;
-  --popover-foreground: #f6ebdd;
-  --primary: #e0a07a;
-  --primary-foreground: #2a1608;
-  --primary-shadow: #9a5e3a;
-  --secondary: #3a2c21;
-  --secondary-foreground: #f6ebdd;
-  --muted: #3a2c21;
-  --muted-foreground: #bfa88e;
-  --accent: #3a2c21;
-  --accent-foreground: #f6ebdd;
+  --background: #0f1b26;
+  --foreground: #eaf3fb;
+  --card: #172634;
+  --card-foreground: #eaf3fb;
+  --popover: #172634;
+  --popover-foreground: #eaf3fb;
+  --primary: #6cb4f5;
+  --primary-foreground: #0b2238;
+  --primary-shadow: #2f6fa8;
+  --secondary: #22374b;
+  --secondary-foreground: #eaf3fb;
+  --muted: #22374b;
+  --muted-foreground: #93a9bc;
+  --accent: #22374b;
+  --accent-foreground: #eaf3fb;
   --destructive: #f28b82;
-  --border: #4a3929;
-  --input: #5a4636;
-  --ring: #e0a07a;
-  --surface: #2a1f18;
-  --band: #3a2a1e;
-  --lead: #d9c3a5;
-  --message: #3a2c21;
-  --avatar: #6b5340;
+  --border: #22374b;
+  --input: #56789a;
+  --ring: #6cb4f5;
+  --surface: #172634;
+  --band: #16324a;
+  --lead: #b8ccdd;
   --link: #8ab4f8;
   --shadow: #00000066;
+  --cloud: #ffffff1f;
+  --ground: #00000040;
+  --loading-track: #eaf3fb24;
   --safe: #7bd39a;
   --safe-bg: #1e3a2a;
   --warn: #f2c46b;
@@ -96,7 +98,7 @@
 }
 
 @theme inline {
-  --font-sans: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -129,10 +131,11 @@
   --color-neutral-bg: var(--neutral-bg);
   --color-band: var(--band);
   --color-lead: var(--lead);
-  --color-message: var(--message);
-  --color-avatar: var(--avatar);
   --color-link: var(--link);
   --color-primary-shadow: var(--primary-shadow);
+  --color-cloud: var(--cloud);
+  --color-ground: var(--ground);
+  --color-loading-track: var(--loading-track);
 }
 
 @layer base {
