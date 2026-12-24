@@ -32,6 +32,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if sb != nil {
+		go sb.Run(ctx) // keeps Google's hash lists, so most links need no question to Google
+	}
+
 	go func() {
 		log.Printf("listening on http://%s", srv.Addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

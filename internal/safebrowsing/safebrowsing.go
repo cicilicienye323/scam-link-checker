@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,8 +33,8 @@ const (
 	// maxCacheAge caps any cache duration Google sends; our own bound, so an absurd value cannot
 	// keep "not listed" until restart.
 	maxCacheAge = 24 * time.Hour
-	// limit: the cache keeps at most maxEntries expression hashes (about 1 MB). Raise it if the
-	// Google quota runs out because the same links are asked again too often.
+	// limit: the cache keeps Google's answers for at most maxEntries 4-byte prefixes (about 1 MB).
+	// Raise it if the Google quota runs out because the same links are asked again too often.
 	maxEntries = 10000
 	// limit: Google is asked at most callsPerMinute times in any running minute, all visitors
 	// together: 10,000 requests a day (project quota, 2026-12-10) / 1,440 minutes. Raise it with the quota.
@@ -55,26 +56,37 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Client looks links up and remembers Google's answers for as long as Google allows.
+// Client looks links up and remembers Google's answers for as long as Google allows. While Run
+// keeps Google's hash lists fresh, only links with a prefix in them are asked about.
 type Client struct {
-	key  string
-	base string
-	now  func() time.Time
-	http *http.Client
+	key      string
+	base     string
+	now      func() time.Time
+	http     *http.Client
+	listHTTP *http.Client
 
-	mu    sync.Mutex
-	cache map[[32]byte]entry
+	mu sync.Mutex
+	// cache holds Google's answer per 4-byte prefix asked.
+	cache map[[4]byte]entry
 	// expiring orders cache entries by expiry so eviction pops the soonest; it may hold stale items.
 	expiring expiryHeap
 	// calls holds when Google was last asked, at most callsPerMinute times.
 	calls []time.Time
 	// pausedUntil is set after a failed answer; Google is not asked before it.
 	pausedUntil time.Time
+	// lists holds the local hash lists by name, listsAt when all were last updated, and
+	// nextUpdate when Update downloads again.
+	lists      map[string]*localList
+	listsAt    time.Time
+	nextUpdate time.Time
+	// listFailures counts failed list updates in a row.
+	listFailures int
 }
 
-// entry is Google's answer for one expression hash: its threat type, or "" when not listed.
+// entry is Google's answer for one 4-byte prefix: the listed full hashes under it with their
+// threat type, none when nothing is listed.
 type entry struct {
-	threat  string
+	listed  map[[32]byte]string
 	expires time.Time
 }
 
@@ -91,7 +103,12 @@ func New(o Options) *Client {
 	if now == nil {
 		now = time.Now
 	}
-	return &Client{key: o.Key, base: base, now: now, http: &http.Client{Timeout: lookupTimeout}, cache: map[[32]byte]entry{}}
+	return &Client{
+		key: o.Key, base: base, now: now,
+		http:     &http.Client{Timeout: lookupTimeout},
+		listHTTP: &http.Client{Timeout: listTimeout},
+		cache:    map[[4]byte]entry{},
+	}
 }
 
 // Expressions returns the host-suffix and path-prefix expressions Google hashes for a link,
@@ -250,19 +267,26 @@ func (c *Client) Lookup(ctx context.Context, link string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.makeRoom(len(missing), now)
-	for _, h := range missing {
-		t := listed[h]
-		expires := now.Add(keep)
-		if t != "" {
-			expires = now.Add(min(keep, maxListedAge))
-			if threat == "" {
-				threat = t
+	for _, p := range missing {
+		e := entry{expires: now.Add(keep)}
+		for h, t := range listed {
+			if [4]byte(h[:4]) == p {
+				if e.listed == nil {
+					e.listed = map[[32]byte]string{}
+				}
+				e.listed[h] = t
+				e.expires = now.Add(min(keep, maxListedAge))
 			}
 		}
-		c.cache[h] = entry{threat: t, expires: expires}
-		heap.Push(&c.expiring, expiring{hash: h, expires: expires})
+		c.cache[p] = e
+		heap.Push(&c.expiring, expiring{prefix: p, expires: e.expires})
 	}
-	return threat, nil
+	for _, h := range hashes {
+		if t := listed[h]; t != "" {
+			return t, nil
+		}
+	}
+	return "", nil
 }
 
 // mayAsk reports whether Google may be asked now, and if so counts the call.
@@ -286,20 +310,28 @@ func (c *Client) mayAsk(now time.Time) bool {
 	return true
 }
 
-// cached returns a listed threat found in the cache, and the hashes whose answer is missing or expired.
-func (c *Client) cached(hashes [][32]byte, now time.Time) (string, [][32]byte) {
+// cached returns a listed threat found in the cache, and the prefixes Google must be asked about:
+// those not answered or expired. With fresh local lists, a prefix outside them needs no answer.
+func (c *Client) cached(hashes [][32]byte, now time.Time) (string, [][4]byte) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var missing [][32]byte
+	useLists := c.listsFresh(now)
+	var missing [][4]byte
 	for _, h := range hashes {
-		e, ok := c.cache[h]
-		if !ok || !now.Before(e.expires) {
-			delete(c.cache, h)
-			missing = append(missing, h)
+		if useLists && !c.inLists(h) {
 			continue
 		}
-		if e.threat != "" {
-			return e.threat, nil
+		p := [4]byte(h[:4])
+		e, ok := c.cache[p]
+		if !ok || !now.Before(e.expires) {
+			delete(c.cache, p)
+			if !slices.Contains(missing, p) {
+				missing = append(missing, p)
+			}
+			continue
+		}
+		if t := e.listed[h]; t != "" {
+			return t, nil
 		}
 	}
 	return "", missing
@@ -312,23 +344,23 @@ func (c *Client) makeRoom(n int, now time.Time) {
 	}
 	for len(c.cache)+n > maxEntries && len(c.expiring) > 0 {
 		e := heap.Pop(&c.expiring).(expiring)
-		if have, ok := c.cache[e.hash]; ok && have.expires.Equal(e.expires) {
-			delete(c.cache, e.hash)
+		if have, ok := c.cache[e.prefix]; ok && have.expires.Equal(e.expires) {
+			delete(c.cache, e.prefix)
 		}
 	}
 }
 
 func (c *Client) rebuildExpiring() {
 	c.expiring = c.expiring[:0]
-	for h, e := range c.cache {
-		c.expiring = append(c.expiring, expiring{hash: h, expires: e.expires})
+	for p, e := range c.cache {
+		c.expiring = append(c.expiring, expiring{prefix: p, expires: e.expires})
 	}
 	heap.Init(&c.expiring)
 }
 
 // expiring is one cache entry's place in the expiry order.
 type expiring struct {
-	hash    [32]byte
+	prefix  [4]byte
 	expires time.Time
 }
 
@@ -346,17 +378,12 @@ func (h *expiryHeap) Pop() any {
 	return e
 }
 
-// search sends the 4-byte prefixes of hashes to hashes:search and returns the listed full hashes
-// with their threat type, and how long the answer may be kept.
-func (c *Client) search(ctx context.Context, hashes [][32]byte) (map[[32]byte]string, time.Duration, error) {
+// search sends 4-byte prefixes to hashes:search and returns the listed full hashes with their
+// threat type, and how long the answer may be kept.
+func (c *Client) search(ctx context.Context, prefixes [][4]byte) (map[[32]byte]string, time.Duration, error) {
 	q := url.Values{"key": {c.key}}
-	seen := map[[4]byte]bool{}
-	for _, h := range hashes {
-		p := [4]byte(h[:4])
-		if !seen[p] {
-			seen[p] = true
-			q.Add("hashPrefixes", base64.StdEncoding.EncodeToString(p[:]))
-		}
+	for _, p := range prefixes {
+		q.Add("hashPrefixes", base64.StdEncoding.EncodeToString(p[:]))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/v5/hashes:search?"+q.Encode(), nil)
 	if err != nil {
